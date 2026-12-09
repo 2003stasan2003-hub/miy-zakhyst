@@ -32,7 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initNavigation();
   initScenarios();
   initPWAInstall();
-  initWakeWord();
+  initPermissionsWizard();
   renderArchive();
 });
 
@@ -61,18 +61,212 @@ function initUI() {
   }
 
   const shieldBtn = document.getElementById('shield-btn');
-  if (shieldBtn) {
-    shieldBtn.addEventListener('click', toggleDefense);
-  }
+  if (shieldBtn) shieldBtn.addEventListener('click', toggleDefense);
 
   const sosKidsBtn = document.getElementById('sos-kids-btn');
-  if (sosKidsBtn) {
-    sosKidsBtn.addEventListener('click', triggerSosKids);
-  }
+  if (sosKidsBtn) sosKidsBtn.addEventListener('click', triggerSosKids);
 
   const sosGpsBtn = document.getElementById('sos-gps-btn');
-  if (sosGpsBtn) {
-    sosGpsBtn.addEventListener('click', sendEmergencyGPS);
+  if (sosGpsBtn) sosGpsBtn.addEventListener('click', sendEmergencyGPS);
+
+  // Кнопки дозволів, оновлення кешу та скидання всіх даних у Налаштуваннях
+  const openPermsBtn = document.getElementById('open-perms-btn');
+  if (openPermsBtn) {
+    openPermsBtn.addEventListener('click', () => showPermissionsModal(true));
+  }
+
+  const refreshCacheBtn = document.getElementById('refresh-cache-btn');
+  if (refreshCacheBtn) {
+    refreshCacheBtn.addEventListener('click', forceRefreshCache);
+  }
+
+  const resetAllBtn = document.getElementById('reset-all-data-btn');
+  if (resetAllBtn) {
+    resetAllBtn.addEventListener('click', resetAllAppData);
+  }
+}
+
+// === МАЙСТЕР НАДАННЯ ВСІХ ДОЗВОЛІВ ===
+function initPermissionsWizard() {
+  const grantAllBtn = document.getElementById('grant-all-perms-btn');
+  const closeModalBtn = document.getElementById('close-perms-modal-btn');
+
+  if (grantAllBtn) {
+    grantAllBtn.addEventListener('click', requestAllPermissions);
+  }
+  if (closeModalBtn) {
+    closeModalBtn.addEventListener('click', () => {
+      localStorage.setItem('mz_perms_prompted', 'true');
+      const modal = document.getElementById('permissions-modal');
+      if (modal) modal.style.display = 'none';
+      if (state.wakeWordEnabled) initWakeWord();
+    });
+  }
+
+  // Показуємо вікно дозволів автоматично при першому запуску або після встановлення PWA
+  const alreadyPrompted = localStorage.getItem('mz_perms_prompted');
+  if (!alreadyPrompted) {
+    showPermissionsModal(false);
+  } else if (state.wakeWordEnabled) {
+    initWakeWord();
+  }
+}
+
+async function showPermissionsModal(checkCurrent) {
+  const modal = document.getElementById('permissions-modal');
+  if (!modal) return;
+  modal.style.display = 'flex';
+
+  if (checkCurrent && navigator.permissions) {
+    updatePermBadge('perm-cam-status', await queryPermState('camera'));
+    updatePermBadge('perm-mic-status', await queryPermState('microphone'));
+    updatePermBadge('perm-geo-status', await queryPermState('geolocation'));
+  }
+}
+
+async function queryPermState(name) {
+  try {
+    const res = await navigator.permissions.query({ name });
+    return res.state;
+  } catch (_) {
+    return 'prompt';
+  }
+}
+
+function updatePermBadge(elId, stateStr) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  if (stateStr === 'granted') {
+    el.textContent = '✅ Дозволено';
+    el.style.color = '#34d399';
+  } else if (stateStr === 'denied') {
+    el.textContent = '❌ Заблоковано в Chrome';
+    el.style.color = '#f87171';
+  } else {
+    el.textContent = '⏳ Очікує';
+    el.style.color = '#fbbf24';
+  }
+}
+
+async function requestAllPermissions() {
+  const grantBtn = document.getElementById('grant-all-perms-btn');
+  if (grantBtn) grantBtn.textContent = '⏳ Запит системних дозволів...';
+
+  // 1. Запит Камери та Мікрофона одним системним діалогом
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    stream.getTracks().forEach((t) => t.stop());
+    updatePermBadge('perm-cam-status', 'granted');
+    updatePermBadge('perm-mic-status', 'granted');
+  } catch (err) {
+    // Якщо заблоковано одне з двох — перевіряємо окремо
+    try {
+      const vStream = await navigator.mediaDevices.getUserMedia({ video: true });
+      vStream.getTracks().forEach((t) => t.stop());
+      updatePermBadge('perm-cam-status', 'granted');
+    } catch (_) {
+      updatePermBadge('perm-cam-status', 'denied');
+    }
+
+    try {
+      const aStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      aStream.getTracks().forEach((t) => t.stop());
+      updatePermBadge('perm-mic-status', 'granted');
+    } catch (_) {
+      updatePermBadge('perm-mic-status', 'denied');
+    }
+  }
+
+  // 2. Запит Геолокації (GPS)
+  await new Promise((resolve) => {
+    if (!navigator.geolocation) {
+      updatePermBadge('perm-geo-status', 'denied');
+      resolve();
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      () => {
+        updatePermBadge('perm-geo-status', 'granted');
+        resolve();
+      },
+      () => {
+        updatePermBadge('perm-geo-status', 'denied');
+        resolve();
+      },
+      { timeout: 8000 }
+    );
+  });
+
+  // 3. Запит сповіщень (якщо підтримується)
+  if ('Notification' in window && Notification.permission === 'default') {
+    try { await Notification.requestPermission(); } catch (_) {}
+  }
+
+  localStorage.setItem('mz_perms_prompted', 'true');
+  if (grantBtn) grantBtn.textContent = '✅ Готово! Закрити';
+
+  setTimeout(() => {
+    const modal = document.getElementById('permissions-modal');
+    if (modal) modal.style.display = 'none';
+    if (grantBtn) grantBtn.textContent = '✅ Надати всі дозволи зараз';
+    if (state.wakeWordEnabled && !state.isRecording) initWakeWord();
+  }, 1100);
+}
+
+// === ОНОВЛЕННЯ КЕШУ ТА СКИДАННЯ ВСІХ ДАНИХ ===
+async function forceRefreshCache() {
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.update()));
+    }
+    alert('Кеш додатка успішно оновлено! Зараз сторінка перезавантажиться.');
+    window.location.reload(true);
+  } catch (err) {
+    window.location.reload();
+  }
+}
+
+async function resetAllAppData() {
+  const confirmed = confirm(
+    'УВАГА! Це видалить усі зашифровані відеозаписи з архіву, ключі шифрування, налаштування та очистить кеш додатка. Продовжити?'
+  );
+  if (!confirmed) return;
+
+  try {
+    // 1. Зупиняємо запис, якщо активний
+    if (state.isRecording) await stopDefense();
+
+    // 2. Очищаємо localStorage та sessionStorage
+    localStorage.clear();
+    sessionStorage.clear();
+
+    // 3. Видаляємо базу IndexedDB з архівом
+    await new Promise((resolve) => {
+      const req = indexedDB.deleteDatabase('MiyZakhystDB');
+      req.onsuccess = resolve;
+      req.onerror = resolve;
+      req.onblocked = resolve;
+    });
+
+    // 4. Видаляємо весь кеш та реєстрації Service Worker
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
+    }
+
+    alert('Усі дані та кеш повністю скинуто. Додаток перезапускається.');
+    window.location.href = '/';
+  } catch (err) {
+    window.location.reload();
   }
 }
 
@@ -230,6 +424,7 @@ function startTimer() {
 function startSpeechRecognition() {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const adviceEl = document.getElementById('ai-advice-text');
+  const micBadge = document.getElementById('mic-live-badge');
 
   if (!SpeechRecognition) {
     if (adviceEl) adviceEl.textContent = 'Ваш браузер не підтримує голосове розпізнавання. Використовуйте Google Chrome.';
@@ -240,6 +435,13 @@ function startSpeechRecognition() {
   recognition.lang = 'uk-UA';
   recognition.continuous = true;
   recognition.interimResults = true;
+
+  recognition.onstart = () => {
+    if (micBadge) {
+      micBadge.textContent = '🎙️ Мікрофон активний';
+      micBadge.style.color = '#34d399';
+    }
+  };
 
   recognition.onresult = (event) => {
     let interimText = '';
@@ -272,8 +474,12 @@ function startSpeechRecognition() {
   };
 
   recognition.onerror = (event) => {
+    if (micBadge) {
+      micBadge.textContent = `⚠️ Помилка: ${event.error}`;
+      micBadge.style.color = '#f87171';
+    }
     if (event.error === 'not-allowed' && adviceEl) {
-      adviceEl.textContent = '⚠️ Немає доступу до мікрофона. Надайте дозвіл у налаштуваннях сайту в Chrome.';
+      adviceEl.textContent = '⚠️ Немає доступу до мікрофона. Відкрийте Меню → Перевірити та надати всі дозволи.';
     }
   };
 
@@ -491,8 +697,15 @@ function initPWAInstall() {
       state.deferredPrompt = null;
       const banner = document.getElementById('install-banner');
       if (banner) banner.style.display = 'none';
+      // Після встановлення PWA одразу пропонуємо надати всі дозволи
+      showPermissionsModal(true);
     });
   }
+
+  // Якщо додаток щойно відкрили вже як встановлену програму (standalone) — перевіряємо дозволи
+  window.addEventListener('appinstalled', () => {
+    showPermissionsModal(true);
+  });
 }
 
 function escapeHtml(str) {
