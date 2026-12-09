@@ -14,6 +14,7 @@ const state = {
   secondsElapsed: 0,
   transcriptHistory: [],
   adviceLog: [],
+  pendingSpeechBuffer: '',
   userScrolledManually: false,
   lastAiCall: 0,
   deferredPrompt: null
@@ -86,7 +87,6 @@ function initUI() {
     resetAllBtn.addEventListener('click', resetAllAppData);
   }
 
-  // Відстежуємо ручне гортання картки ШІ-адвоката, щоб не збивати позицію читання
   const adviceEl = document.getElementById('ai-advice-text');
   if (adviceEl) {
     adviceEl.addEventListener('touchstart', () => {
@@ -135,7 +135,6 @@ function appendAdviceEntry({ question = '', advice = '', isError = false }) {
   entryDiv.innerHTML = html;
   adviceEl.appendChild(entryDiv);
 
-  // Прокручуємо вниз лише якщо користувач зараз не гортає текст вручну
   if (!state.userScrolledManually) {
     adviceEl.scrollTop = adviceEl.scrollHeight;
   }
@@ -383,6 +382,7 @@ async function startDefense() {
   state.secondsElapsed = 0;
   state.transcriptHistory = [];
   state.adviceLog = [];
+  state.pendingSpeechBuffer = '';
   state.userScrolledManually = false;
 
   if (adviceEl) {
@@ -469,15 +469,16 @@ function startSilentWhisperLoop(stream) {
     };
 
     sliceRecorder.start();
+    // Пишемо 8.5 секунд, щоб встигали записатися цілі речення, а не обривки по 2 слова
     setTimeout(() => {
       if (sliceRecorder.state !== 'inactive') {
         try { sliceRecorder.stop(); } catch (_) {}
       }
-    }, 5500);
+    }, 8500);
   };
 
   recordSlice();
-  state.audioInterval = setInterval(recordSlice, 6000);
+  state.audioInterval = setInterval(recordSlice, 9000);
 }
 
 async function sendAudioToWhisper(blob, mimeType) {
@@ -500,10 +501,26 @@ async function sendAudioToWhisper(blob, mimeType) {
 
     const data = await res.json();
     if (data.text && data.text.length > 2) {
-      const cleanPhrase = data.text.trim();
+      const part = data.text.trim();
+      state.pendingSpeechBuffer = state.pendingSpeechBuffer
+        ? `${state.pendingSpeechBuffer} ${part}`
+        : part;
+
+      // Якщо фраза занадто коротка (менше 15 символів), чекаємо наступний фрагмент для цілісності
+      if (state.pendingSpeechBuffer.length < 15) {
+        if (micBadge) {
+          micBadge.textContent = '🎙️ Слухаю продовження...';
+          micBadge.style.color = '#fbbf24';
+        }
+        return;
+      }
+
+      const fullPhrase = state.pendingSpeechBuffer.trim();
+      state.pendingSpeechBuffer = '';
+
       state.transcriptHistory.push({
         time: new Date().toLocaleTimeString('uk-UA'),
-        text: cleanPhrase
+        text: fullPhrase
       });
 
       if (micBadge) {
@@ -511,7 +528,7 @@ async function sendAudioToWhisper(blob, mimeType) {
         micBadge.style.color = '#38bdf8';
       }
 
-      await requestLegalAdvice(cleanPhrase, cleanPhrase);
+      await requestLegalAdvice(fullPhrase, fullPhrase);
     }
   } catch (err) {
     console.warn('Помилка відправки аудіо:', err);
