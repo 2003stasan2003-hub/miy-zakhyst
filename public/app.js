@@ -1,333 +1,369 @@
-// === 1. РЕЄСТРАЦІЯ SERVICE WORKER ТА PWA АВТОУСТАНОВКА ===
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(console.error);
-  });
-}
+// === СТАН ДОДАТКА ===
+const state = {
+  isRecording: false,
+  scenario: 'street',
+  tier: localStorage.getItem('mz_tier') || 'guest',
+  emergencyPhone: localStorage.getItem('mz_phone') || '',
+  wakeWordEnabled: localStorage.getItem('mz_wake') !== 'false',
+  mediaRecorder: null,
+  videoStream: null,
+  recordedChunks: [],
+  recognition: null,
+  wakeRecognition: null,
+  timerInterval: null,
+  secondsElapsed: 0,
+  transcriptHistory: [],
+  lastAiCall: 0,
+  deferredPrompt: null
+};
 
-let deferredPrompt = null;
-const installBanner = document.getElementById('install-banner');
-const btnInstallPwa = document.getElementById('btn-install-pwa');
+const SCENARIOS = {
+  street: 'Перевірка на вулиці (документи, поверхнева перевірка, ТЦК/Поліція)',
+  auto: 'Зупинка авто (причина зупинки, огляд багажника, драгер, ст. 35 ЗУ Про Нацполіцію)',
+  border: 'Перетин кордону (ДПСУ, підстави виїзду, відмова у перетині)',
+  customs: 'Митний контроль (декларування, огляд речей, митні правила)',
+  property: 'Майнові спори (недоторканність житла, обшук, виселення, ст. 30 КУ)',
+  utility: 'Аварійні / ЖКГ (фіксація аварій, доступ до комунікацій, складання актів)'
+};
 
-window.addEventListener('beforeinstallprompt', (e) => {
-  e.preventDefault();
-  deferredPrompt = e;
-  installBanner.classList.remove('hidden');
+// === ІНІЦІАЛІЗАЦІЯ ===
+document.addEventListener('DOMContentLoaded', () => {
+  initUI();
+  initNavigation();
+  initScenarios();
+  initPWAInstall();
+  initWakeWord();
+  renderArchive();
 });
 
-btnInstallPwa.addEventListener('click', async () => {
-  if (!deferredPrompt) return;
-  deferredPrompt.prompt();
-  await deferredPrompt.userChoice;
-  deferredPrompt = null;
-  installBanner.classList.add('hidden');
-});
-
-// === 2. НАВІГАЦІЯ МІЖ ЕКРАНАМИ ===
-function switchScreen(targetId) {
-  document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
-  document.getElementById(targetId).classList.add('active');
-
-  document.querySelectorAll('.nav-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.target === targetId);
-  });
-
-  if (targetId === 'screen-archive') loadArchiveList();
-  if (targetId === 'screen-share') generateShareQR();
-}
-
-document.querySelectorAll('[data-target]').forEach((el) => {
-  el.addEventListener('click', () => switchScreen(el.dataset.target));
-});
-
-document.getElementById('btn-burger').addEventListener('click', () => {
-  switchScreen('screen-settings');
-});
-
-// === 3. ЛОКАЛЬНЕ ШИФРУВАННЯ AES-256-GCM (Web Crypto API) ===
-async function getOrCreateEncryptionKey() {
-  const storedKey = localStorage.getItem('mz_aes_key');
-  if (storedKey) {
-    const raw = Uint8Array.from(atob(storedKey), (c) => c.charCodeAt(0));
-    return crypto.subtle.importKey('raw', raw, { name: 'AES-GCM' }, true, ['encrypt', 'decrypt']);
+function initUI() {
+  const phoneInput = document.getElementById('emergency-phone');
+  if (phoneInput) {
+    phoneInput.value = state.emergencyPhone;
+    phoneInput.addEventListener('change', (e) => {
+      state.emergencyPhone = e.target.value.trim();
+      localStorage.setItem('mz_phone', state.emergencyPhone);
+    });
   }
-  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
-  const exported = await crypto.subtle.exportKey('raw', key);
-  const base64 = btoa(String.fromCharCode(...new Uint8Array(exported)));
-  localStorage.setItem('mz_aes_key', base64);
-  return key;
-}
 
-async function encryptBlob(blob) {
-  const key = await getOrCreateEncryptionKey();
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const arrayBuffer = await blob.arrayBuffer();
-  const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, arrayBuffer);
-  return { encrypted, iv: Array.from(iv) };
-}
-
-async function decryptToBlob(encryptedBuffer, ivArray, mimeType) {
-  const key = await getOrCreateEncryptionKey();
-  const iv = new Uint8Array(ivArray);
-  const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, encryptedBuffer);
-  return new Blob([decrypted], { type: mimeType || 'video/mp4' });
-}
-
-// === 4. ЛОКАЛЬНА БАЗА ДАНИХ (IndexedDB) ДЛЯ АРХІВУ ===
-function openArchiveDB() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open('MiyZakhystArchive', 1);
-    req.onupgradeneeded = (e) => {
-      const db = e.target.result;
-      if (!db.objectStoreNames.contains('records')) {
-        db.createObjectStore('records', { keyPath: 'id' });
+  const wakeCheck = document.getElementById('wake-word-toggle');
+  if (wakeCheck) {
+    wakeCheck.checked = state.wakeWordEnabled;
+    wakeCheck.addEventListener('change', (e) => {
+      state.wakeWordEnabled = e.target.checked;
+      localStorage.setItem('mz_wake', state.wakeWordEnabled);
+      if (state.wakeWordEnabled && !state.isRecording) {
+        initWakeWord();
+      } else if (state.wakeRecognition) {
+        try { state.wakeRecognition.stop(); } catch (_) {}
       }
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    });
+  }
+
+  const shieldBtn = document.getElementById('shield-btn');
+  if (shieldBtn) {
+    shieldBtn.addEventListener('click', toggleDefense);
+  }
+
+  const sosKidsBtn = document.getElementById('sos-kids-btn');
+  if (sosKidsBtn) {
+    sosKidsBtn.addEventListener('click', triggerSosKids);
+  }
+
+  const sosGpsBtn = document.getElementById('sos-gps-btn');
+  if (sosGpsBtn) {
+    sosGpsBtn.addEventListener('click', sendEmergencyGPS);
+  }
+}
+
+// === НАВІГАЦІЯ ===
+function initNavigation() {
+  const navItems = document.querySelectorAll('[data-view]');
+  navItems.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-view');
+      switchView(target);
+    });
+  });
+
+  const menuBtn = document.getElementById('menu-btn');
+  if (menuBtn) {
+    menuBtn.addEventListener('click', () => switchView('settings'));
+  }
+}
+
+function switchView(viewName) {
+  document.querySelectorAll('.view-section').forEach((sec) => {
+    sec.classList.remove('active');
+  });
+  const targetSec = document.getElementById(`view-${viewName}`);
+  if (targetSec) targetSec.classList.add('active');
+
+  document.querySelectorAll('.nav-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.getAttribute('data-view') === viewName);
+  });
+
+  if (viewName === 'archive') renderArchive();
+  if (viewName === 'qr') generateShareQR();
+}
+
+// === СЦЕНАРІЇ ===
+function initScenarios() {
+  const cards = document.querySelectorAll('.scenario-card');
+  cards.forEach((card) => {
+    card.addEventListener('click', () => {
+      cards.forEach((c) => c.classList.remove('active'));
+      card.classList.add('active');
+      state.scenario = card.getAttribute('data-scenario') || 'street';
+      if (state.isRecording) {
+        requestLegalAdvice(`Користувач змінив сценарій на: ${SCENARIOS[state.scenario]}`);
+      }
+    });
   });
 }
 
-async function saveRecordToArchive(record) {
-  const db = await openArchiveDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction('records', 'readwrite');
-    tx.objectStore('records').put(record);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
+// === ГОЛОВНИЙ ЗАХИСТ (ВІДЕО + РОЗПІЗНАВАННЯ МОВИ) ===
+async function toggleDefense() {
+  if (state.isRecording) {
+    await stopDefense();
+  } else {
+    await startDefense();
+  }
 }
 
-async function getAllRecords() {
-  const db = await openArchiveDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction('records', 'readonly');
-    const req = tx.objectStore('records').getAll();
-    req.onsuccess = () => resolve(req.result.sort((a, b) => b.id - a.id));
-    req.onerror = () => reject(req.error);
-  });
-}
+async function startDefense() {
+  if (state.wakeRecognition) {
+    try { state.wakeRecognition.stop(); } catch (_) {}
+  }
 
-// === 5. ЗАПИС ВІДЕО/АУДІО, РОЗПІЗНАВАННЯ МОВИ ТА ШІ-АДВОКАТ ===
-let isRecording = false;
-let mediaRecorder = null;
-let recordedChunks = [];
-let mediaStream = null;
-let timerInterval = null;
-let secondsElapsed = 0;
-let currentScenario = 'pedestrian';
-let sessionTranscript = '';
-let structuredDialogue = [];
-let speechRecognition = null;
-let analysisTimeout = null;
-
-const btnShield = document.getElementById('btn-main-shield');
-const btnToggle = document.getElementById('btn-toggle-protection');
-const statusBadge = document.getElementById('status-badge');
-const sessionPanel = document.getElementById('active-session-panel');
-const cameraPreview = document.getElementById('camera-preview');
-const recTimer = document.getElementById('rec-timer');
-const aiAdviceText = document.getElementById('ai-advice-text');
-const liveDialogue = document.getElementById('live-dialogue');
-
-// Вибір сценарію
-document.querySelectorAll('.scenario-card').forEach((card) => {
-  card.addEventListener('click', () => {
-    document.querySelectorAll('.scenario-card').forEach((c) => c.classList.remove('active'));
-    card.classList.add('active');
-    currentScenario = card.dataset.scenario;
-  });
-});
-
-// Активація SOS Kids
-document.getElementById('btn-sos-kids').addEventListener('click', () => {
-  currentScenario = 'sos_kids';
-  alert('Активовано дитячий режим SOS KIDS! Починається фіксація та надсилання геоданих.');
-  if (!isRecording) startProtection();
-  sendEmergencyGPS();
-});
-
-btnShield.addEventListener('click', () => (isRecording ? stopProtection() : startProtection()));
-btnToggle.addEventListener('click', () => (isRecording ? stopProtection() : startProtection()));
-
-async function startProtection() {
   try {
-    mediaStream = await navigator.mediaDevices.getUserMedia({
+    // audio: false звільняє мікрофон для SpeechRecognition на Android Chrome
+    state.videoStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'environment' },
-      audio: true
+      audio: false
     });
 
-    cameraPreview.srcObject = mediaStream;
-    recordedChunks = [];
-    sessionTranscript = '';
-    structuredDialogue = [];
-    liveDialogue.innerHTML = '';
+    const preview = document.getElementById('camera-preview');
+    if (preview) {
+      preview.srcObject = state.videoStream;
+      preview.play().catch(() => {});
+    }
 
-    const mimeType = MediaRecorder.isTypeSupported('video/mp4') ? 'video/mp4' : 'video/webm';
-    mediaRecorder = new MediaRecorder(mediaStream, { mimeType });
+    state.recordedChunks = [];
+    const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp8')
+      ? 'video/webm;codecs=vp8'
+      : 'video/webm';
 
-    mediaRecorder.ondataavailable = (e) => {
-      if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+    state.mediaRecorder = new MediaRecorder(state.videoStream, { mimeType });
+    state.mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) state.recordedChunks.push(e.data);
     };
-
-    mediaRecorder.onstop = finalizeAndEncryptSession;
-    mediaRecorder.start(1000);
-
-    isRecording = true;
-    btnShield.classList.add('recording');
-    btnToggle.textContent = 'ЗУПИНИТИ ТА ЗБЕРЕГТИ';
-    btnToggle.classList.add('stop-mode');
-    statusBadge.textContent = 'АКТИВНИЙ ЗАХИСТ';
-    sessionPanel.classList.remove('hidden');
-
-    secondsElapsed = 0;
-    timerInterval = setInterval(() => {
-      secondsElapsed++;
-      const mins = String(Math.floor(secondsElapsed / 60)).padStart(2, '0');
-      const secs = String(secondsElapsed % 60).padStart(2, '0');
-      recTimer.textContent = `${mins}:${secs}`;
-    }, 1000);
-
-    startLiveTranscription();
+    state.mediaRecorder.start(1000);
   } catch (err) {
-    alert('Надайте доступ до камери та мікрофона для роботи захисту.');
-    console.error(err);
+    console.warn('Камера недоступна, запуск у режимі аудіо-адвоката:', err);
   }
+
+  state.isRecording = true;
+  state.secondsElapsed = 0;
+  state.transcriptHistory = [];
+
+  updateDefenseUI(true);
+  startTimer();
+  startSpeechRecognition();
+  requestLegalAdvice(`Почато фіксацію. Активний сценарій: ${SCENARIOS[state.scenario]}. Дай першу коротку пораду з чого почати розмову.`);
 }
 
-async function stopProtection() {
-  if (!isRecording) return;
-  isRecording = false;
-  clearInterval(timerInterval);
-  if (speechRecognition) speechRecognition.stop();
+async function stopDefense() {
+  state.isRecording = false;
+  clearInterval(state.timerInterval);
 
-  btnShield.classList.remove('recording');
-  btnToggle.textContent = 'УВІМКНУТИ ЗАХИСТ';
-  btnToggle.classList.remove('stop-mode');
-  statusBadge.textContent = 'ШИФРУВАННЯ ТА ЗБЕРЕЖЕННЯ...';
+  if (state.recognition) {
+    try { state.recognition.stop(); } catch (_) {}
+    state.recognition = null;
+  }
 
-  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-    mediaRecorder.stop();
+  if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+    await new Promise((resolve) => {
+      state.mediaRecorder.onstop = resolve;
+      state.mediaRecorder.stop();
+    });
   }
-  if (mediaStream) {
-    mediaStream.getTracks().forEach((t) => t.stop());
+
+  if (state.videoStream) {
+    state.videoStream.getTracks().forEach((t) => t.stop());
+    state.videoStream = null;
   }
+
+  if (state.recordedChunks.length > 0 || state.transcriptHistory.length > 0) {
+    const blob = new Blob(state.recordedChunks, { type: 'video/webm' });
+    await saveEncryptedEvidence(blob, state.transcriptHistory, state.scenario);
+  }
+
+  updateDefenseUI(false);
+  if (state.wakeWordEnabled) initWakeWord();
 }
 
-async function finalizeAndEncryptSession() {
-  const mimeType = mediaRecorder.mimeType || 'video/mp4';
-  const rawBlob = new Blob(recordedChunks, { type: mimeType });
-  const { encrypted, iv } = await encryptBlob(rawBlob);
+function updateDefenseUI(active) {
+  const shieldBtn = document.getElementById('shield-btn');
+  const shieldTitle = document.getElementById('shield-title');
+  const shieldSub = document.getElementById('shield-sub');
+  const activeBox = document.getElementById('active-defense-box');
 
-  const now = new Date();
-  const formattedDate = now.toLocaleString('uk-UA', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit'
-  });
+  if (shieldBtn) shieldBtn.classList.toggle('recording', active);
+  if (shieldTitle) shieldTitle.textContent = active ? 'ЗУПИНИТИ ТА ЗБЕРЕГТИ' : 'АКТИВНИЙ ЗАХИСТ';
+  if (shieldSub) shieldSub.textContent = active ? 'Шифрування AES-256 активне' : 'Натисніть для відеофіксації та ШІ';
+  if (activeBox) activeBox.classList.toggle('visible', active);
+}
 
-  const record = {
-    id: Date.now(),
-    dateStr: formattedDate,
-    scenario: currentScenario,
-    sizeMB: (rawBlob.size / (1024 * 1024)).toFixed(2),
-    mimeType,
-    iv,
-    encryptedData: encrypted,
-    dialogue: structuredDialogue.length ? structuredDialogue : [{ speaker: 'Система', text: sessionTranscript || 'Аудіо без розпізнаного тексту' }]
+function startTimer() {
+  const timerEl = document.getElementById('record-timer');
+  clearInterval(state.timerInterval);
+  state.timerInterval = setInterval(() => {
+    state.secondsElapsed++;
+    const mins = String(Math.floor(state.secondsElapsed / 60)).padStart(2, '0');
+    const secs = String(state.secondsElapsed % 60).padStart(2, '0');
+    if (timerEl) timerEl.textContent = `${mins}:${secs}`;
+  }, 1000);
+}
+
+// === РОЗПІЗНАВАННЯ МОВЛЕННЯ (uk-UA) ===
+function startSpeechRecognition() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const adviceEl = document.getElementById('ai-advice-text');
+
+  if (!SpeechRecognition) {
+    if (adviceEl) adviceEl.textContent = 'Ваш браузер не підтримує голосове розпізнавання. Використовуйте Google Chrome.';
+    return;
+  }
+
+  const recognition = new SpeechRecognition();
+  recognition.lang = 'uk-UA';
+  recognition.continuous = true;
+  recognition.interimResults = true;
+
+  recognition.onresult = (event) => {
+    let interimText = '';
+    let finalText = '';
+
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const transcript = event.results[i][0].transcript;
+      if (event.results[i].isFinal) {
+        finalText += transcript + ' ';
+      } else {
+        interimText += transcript;
+      }
+    }
+
+    if (interimText && adviceEl) {
+      adviceEl.innerHTML = `<span style="opacity:0.75;">🎙️ Чую: «${escapeHtml(interimText)}»...</span>`;
+    }
+
+    if (finalText.trim()) {
+      const cleanPhrase = finalText.trim();
+      state.transcriptHistory.push({
+        time: new Date().toLocaleTimeString('uk-UA'),
+        text: cleanPhrase
+      });
+      if (adviceEl) {
+        adviceEl.innerHTML = `<span style="color:#38bdf8;">🗣️ Запит: «${escapeHtml(cleanPhrase)}»</span><br>⏳ Аналіз ШІ-адвоката...`;
+      }
+      requestLegalAdvice(cleanPhrase);
+    }
   };
 
-  await saveRecordToArchive(record);
-  sessionPanel.classList.add('hidden');
-  statusBadge.textContent = 'ЗБЕРЕЖЕНО В АРХІВ (AES-256)';
-  setTimeout(() => {
-    if (!isRecording) statusBadge.textContent = 'ГОТОВИЙ ДО ЗАХИСТУ';
-  }, 3000);
+  recognition.onerror = (event) => {
+    if (event.error === 'not-allowed' && adviceEl) {
+      adviceEl.textContent = '⚠️ Немає доступу до мікрофона. Надайте дозвіл у налаштуваннях сайту в Chrome.';
+    }
+  };
+
+  recognition.onend = () => {
+    if (state.isRecording) {
+      setTimeout(() => {
+        if (state.isRecording) {
+          try { recognition.start(); } catch (_) {}
+        }
+      }, 300);
+    }
+  };
+
+  state.recognition = recognition;
+  try {
+    recognition.start();
+  } catch (e) {
+    console.warn('Не вдалося запустити розпізнавання мовлення:', e);
+  }
 }
 
-// === 6. РОЗПІЗНАВАННЯ МОВИ (УКРАЇНСЬКА) + ГОЛОСОВИЙ ТРИГЕР ===
-function startLiveTranscription() {
+// === ЗАПИТ ДО ШІ-АДВОКАТА (GROQ) ===
+async function requestLegalAdvice(spokenText) {
+  const adviceEl = document.getElementById('ai-advice-text');
+  const now = Date.now();
+  if (now - state.lastAiCall < 1500) return;
+  state.lastAiCall = now;
+
+  try {
+    const response = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: spokenText,
+        scenario: SCENARIOS[state.scenario] || state.scenario,
+        history: state.transcriptHistory.slice(-6)
+      })
+    });
+
+    const data = await response.json();
+    if (adviceEl) {
+      if (data.error) {
+        adviceEl.innerHTML = `⚠️ <strong>Помилка сервера:</strong> ${escapeHtml(data.error)}`;
+      } else if (data.advice) {
+        const lastPhrase = state.transcriptHistory.length
+          ? `<div style="font-size:0.85em;opacity:0.8;margin-bottom:6px;">🗣️ «${escapeHtml(state.transcriptHistory[state.transcriptHistory.length - 1].text)}»</div>`
+          : '';
+        adviceEl.innerHTML = `${lastPhrase}<div>${escapeHtml(data.advice)}</div>`;
+      }
+    }
+  } catch (err) {
+    if (adviceEl) {
+      adviceEl.textContent = '⚠️ Немає зв’язку із сервером ШІ-адвоката. Перевірте інтернет-з’єднання.';
+    }
+  }
+}
+
+// === ГОЛОСОВА АКТИВАЦІЯ «МІЙ ЗАХИСТ» ===
+function initWakeWord() {
+  if (!state.wakeWordEnabled || state.isRecording) return;
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SpeechRecognition) return;
 
-  speechRecognition = new SpeechRecognition();
-  speechRecognition.lang = 'uk-UA';
-  speechRecognition.continuous = true;
-  speechRecognition.interimResults = false;
+  const wake = new SpeechRecognition();
+  wake.lang = 'uk-UA';
+  wake.continuous = true;
+  wake.interimResults = true;
 
-  speechRecognition.onresult = (event) => {
-    const last = event.results[event.results.length - 1];
-    if (last.isFinal) {
-      const text = last[0].transcript.trim();
-      sessionTranscript += text + '\n';
-      scheduleAIAnalysis();
-    }
-  };
-
-  speechRecognition.onend = () => {
-    if (isRecording) speechRecognition.start();
-  };
-
-  speechRecognition.start();
-}
-
-function scheduleAIAnalysis() {
-  clearTimeout(analysisTimeout);
-  analysisTimeout = setTimeout(async () => {
-    try {
-      const res = await fetch('/api/analyze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ transcript: sessionTranscript, scenario: currentScenario })
-      });
-      const data = await res.json();
-      if (data.advice) aiAdviceText.textContent = data.advice;
-      if (Array.isArray(data.dialogue)) {
-        structuredDialogue = data.dialogue;
-        liveDialogue.innerHTML = data.dialogue
-          .map((d) => `<div class="${d.speaker === 'Ви' ? 'msg-you' : 'msg-other'}"><strong>${d.speaker}:</strong> ${d.text}</div>`)
-          .join('');
+  wake.onresult = (event) => {
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const phrase = event.results[i][0].transcript.toLowerCase();
+      if (phrase.includes('мій захист') || phrase.includes('мой защит')) {
+        try { wake.stop(); } catch (_) {}
+        if (!state.isRecording) startDefense();
+        break;
       }
-    } catch (e) {
-      console.error(e);
-    }
-  }, 1500);
-}
-
-// Фонове прослуховування фрази «Мій захист»
-function initWakeWordListener() {
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const triggerEnabled = localStorage.getItem('mz_voice_trigger') !== 'false';
-  if (!SpeechRecognition || !triggerEnabled) return;
-
-  const wakeRec = new SpeechRecognition();
-  wakeRec.lang = 'uk-UA';
-  wakeRec.continuous = true;
-
-  wakeRec.onresult = (event) => {
-    if (isRecording) return;
-    const text = event.results[event.results.length - 1][0].transcript.toLowerCase();
-    if (text.includes('мій захист')) {
-      wakeRec.stop();
-      startProtection();
     }
   };
 
-  wakeRec.onend = () => {
-    if (!isRecording && localStorage.getItem('mz_voice_trigger') !== 'false') {
-      try { wakeRec.start(); } catch (_) {}
+  wake.onend = () => {
+    if (state.wakeWordEnabled && !state.isRecording) {
+      setTimeout(() => initWakeWord(), 1000);
     }
   };
 
-  try { wakeRec.start(); } catch (_) {}
+  state.wakeRecognition = wake;
+  try { wake.start(); } catch (_) {}
 }
 
-// === 7. ПЕРЕДАЧА GPS-КООРДИНАТ ===
-document.getElementById('btn-panic-gps').addEventListener('click', sendEmergencyGPS);
-
+// === SOS ТА GPS ===
 function sendEmergencyGPS() {
   if (!navigator.geolocation) {
     alert('Геолокація не підтримується вашим пристроєм.');
@@ -336,134 +372,133 @@ function sendEmergencyGPS() {
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       const { latitude, longitude } = pos.coords;
-      const mapLink = `https://maps.google.com/?q=${latitude},${longitude}`;
-      const msg = `ТРИВОГА! Потрібна правова допомога ("Мій захист"). Мої координати: ${mapLink}`;
-      if (navigator.share) {
-        navigator.share({ title: 'SOS — Мій захист', text: msg, url: mapLink }).catch(() => {});
+      const mapsUrl = `https://maps.google.com/?q=${latitude},${longitude}`;
+      const msg = encodeURIComponent(`🚨 МІЙ ЗАХИСТ! Потрібна допомога. Мої координати: ${mapsUrl}`);
+      if (state.emergencyPhone) {
+        window.open(`sms:${state.emergencyPhone}?body=${msg}`, '_blank');
       } else {
-        alert(msg);
+        window.open(`https://t.me/share/url?url=${encodeURIComponent(mapsUrl)}&text=${msg}`, '_blank');
       }
     },
-    () => alert('Не вдалося отримати координати. Увімкніть GPS.')
+    () => alert('Не вдалося визначити GPS. Увімкніть геолокацію на смартфоні.')
   );
 }
 
-// === 8. АРХІВ, РОЗШИФРОВКА ТА ЕКСПОРТ ===
-let currentBlobUrl = null;
-let currentRecordObj = null;
+function triggerSosKids() {
+  state.scenario = 'street';
+  if (!state.isRecording) startDefense();
+  sendEmergencyGPS();
+}
 
-async function loadArchiveList() {
-  const listEl = document.getElementById('archive-list');
-  const records = await getAllRecords();
-  if (!records.length) {
-    listEl.innerHTML = '<p style="color:#94a3b8;text-align:center;">Архів порожній. Натисніть щит на головному екрані для запису.</p>';
-    return;
+// === ШИФРУВАННЯ AES-256 ТА INDEXEDDB ===
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('MiyZakhystDB', 1);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('evidence')) {
+        db.createObjectStore('evidence', { keyPath: 'id', autoIncrement: true });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function getOrCreateCryptoKey() {
+  let rawKey = localStorage.getItem('mz_aes_key');
+  if (!rawKey) {
+    const keyBytes = crypto.getRandomValues(new Uint8Array(32));
+    rawKey = btoa(String.fromCharCode(...keyBytes));
+    localStorage.setItem('mz_aes_key', rawKey);
   }
+  const bytes = Uint8Array.from(atob(rawKey), (c) => c.charCodeAt(0));
+  return crypto.subtle.importKey('raw', bytes, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
 
-  listEl.innerHTML = records
-    .map(
-      (r) => `
-    <div class="archive-item">
-      <div class="archive-meta">
-        <h4>📅 ${r.dateStr}</h4>
-        <small>Сценарій: ${r.scenario} • ${r.sizeMB} МБ</small>
-      </div>
-      <button class="btn-outline-green open-rec-btn" data-id="${r.id}">Розшифрувати</button>
-    </div>`
-    )
-    .join('');
+async function saveEncryptedEvidence(blob, transcript, scenario) {
+  try {
+    const key = await getOrCreateCryptoKey();
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const buffer = await blob.arrayBuffer();
+    const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, buffer);
 
-  document.querySelectorAll('.open-rec-btn').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const rec = records.find((x) => x.id === Number(btn.dataset.id));
-      if (!rec) return;
-      currentRecordObj = rec;
-      const blob = await decryptToBlob(rec.encryptedData, rec.iv, rec.mimeType);
-      if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
-      currentBlobUrl = URL.createObjectURL(blob);
-
-      document.getElementById('modal-title').textContent = `Запис від ${rec.dateStr}`;
-      document.getElementById('archive-video-player').src = currentBlobUrl;
-      document.getElementById('modal-dialogue-content').innerHTML = rec.dialogue
-        .map((d) => `<p style="margin-bottom:6px;"><strong>${d.speaker}:</strong> ${d.text}</p>`)
-        .join('');
-      document.getElementById('player-modal').classList.remove('hidden');
+    const db = await openDB();
+    const tx = db.transaction('evidence', 'readwrite');
+    tx.objectStore('evidence').add({
+      createdAt: new Date().toLocaleString('uk-UA'),
+      scenario: SCENARIOS[scenario] || scenario,
+      transcript,
+      iv: Array.from(iv),
+      encryptedData: encrypted
     });
-  });
+  } catch (err) {
+    console.error('Помилка шифрування доказу:', err);
+  }
 }
 
-document.getElementById('btn-close-modal').addEventListener('click', () => {
-  document.getElementById('player-modal').classList.add('hidden');
-  document.getElementById('archive-video-player').pause();
-});
+async function renderArchive() {
+  const listEl = document.getElementById('archive-list');
+  if (!listEl) return;
 
-document.getElementById('btn-download-video').addEventListener('click', () => {
-  if (!currentBlobUrl || !currentRecordObj) return;
-  const a = document.createElement('a');
-  a.href = currentBlobUrl;
-  a.download = `MiyZakhyst_${currentRecordObj.id}.mp4`;
-  a.click();
-});
+  try {
+    const db = await openDB();
+    const tx = db.transaction('evidence', 'readonly');
+    const req = tx.objectStore('evidence').getAll();
+    req.onsuccess = () => {
+      const items = req.result.reverse();
+      if (!items.length) {
+        listEl.innerHTML = '<p style="opacity:0.7;text-align:center;">Зашифрований архів порожній.</p>';
+        return;
+      }
+      listEl.innerHTML = items.map((item) => `
+        <div class="archive-item" style="background:rgba(255,255,255,0.05);padding:12px;border-radius:12px;margin-bottom:10px;">
+          <div style="font-weight:600;color:#10b981;">🔒 ${escapeHtml(item.createdAt)}</div>
+          <div style="font-size:0.85em;opacity:0.8;margin:4px 0;">${escapeHtml(item.scenario)}</div>
+          <div style="font-size:0.85em;margin-top:6px;">Реплік у діалозі: ${item.transcript ? item.transcript.length : 0}</div>
+        </div>
+      `).join('');
+    };
+  } catch (_) {}
+}
 
-document.getElementById('btn-export-log').addEventListener('click', () => {
-  if (!currentRecordObj) return;
-  const text = `МІЙ ЗАХИСТ — Протокол розмови\nДата: ${currentRecordObj.dateStr}\n\n` +
-    currentRecordObj.dialogue.map((d) => `[${d.speaker}]: ${d.text}`).join('\n');
-  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `Dialog_${currentRecordObj.id}.txt`;
-  a.click();
-});
-
-// === 9. QR-КОД, ПРОФІЛЬ ТА НАЛАШТУВАННЯ ===
+// === QR-КОД ТА PWA ===
 function generateShareQR() {
-  const container = document.getElementById('qrcode-container');
-  const url = window.location.origin;
-  document.getElementById('share-url-display').textContent = url;
-  container.innerHTML = '';
-  if (window.QRCode) {
-    new QRCode(container, { text: url, width: 190, height: 190, colorDark: '#09131e', colorLight: '#ffffff' });
+  const qrContainer = document.getElementById('qr-code-container');
+  if (!qrContainer) return;
+  const appUrl = window.location.origin;
+  qrContainer.innerHTML = `
+    <img src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(appUrl)}"
+         alt="QR-код Мій захист" style="border-radius:12px;border:6px solid #fff;" />
+    <p style="margin-top:10px;font-size:0.9em;word-break:break-all;">${escapeHtml(appUrl)}</p>
+  `;
+}
+
+function initPWAInstall() {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    state.deferredPrompt = e;
+    const banner = document.getElementById('install-banner');
+    if (banner) banner.style.display = 'flex';
+  });
+
+  const installBtn = document.getElementById('install-btn');
+  if (installBtn) {
+    installBtn.addEventListener('click', async () => {
+      if (!state.deferredPrompt) return;
+      state.deferredPrompt.prompt();
+      await state.deferredPrompt.userChoice;
+      state.deferredPrompt = null;
+      const banner = document.getElementById('install-banner');
+      if (banner) banner.style.display = 'none';
+    });
   }
 }
 
-document.getElementById('btn-native-share').addEventListener('click', () => {
-  const url = window.location.origin;
-  if (navigator.share) {
-    navigator.share({ title: 'Мій захист', text: 'Встанови мобільний юридичний захист:', url }).catch(() => {});
-  } else {
-    navigator.clipboard.writeText(url);
-    alert('Посилання скопійовано в буфер обміну!');
-  }
-});
-
-document.getElementById('btn-save-settings').addEventListener('click', () => {
-  localStorage.setItem('mz_emergency_phone', document.getElementById('emergency-phone').value);
-  localStorage.setItem('mz_voice_trigger', document.getElementById('voice-trigger-toggle').checked);
-  alert('Налаштування збережено!');
-});
-
-document.getElementById('btn-save-profile').addEventListener('click', () => {
-  localStorage.setItem('mz_user_name', document.getElementById('user-name').value);
-  localStorage.setItem('mz_user_email', document.getElementById('user-email').value);
-  alert('Профіль оновлено!');
-});
-
-document.querySelectorAll('.select-tier-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const tier = btn.dataset.tier;
-    localStorage.setItem('mz_tier', tier);
-    document.getElementById('current-tier-label').textContent = `${tier} (Активний)`;
-    alert(`Тариф «${tier}» активовано для бета-тесту!`);
-  });
-});
-
-// Ініціалізація збережених даних при старті
-window.addEventListener('DOMContentLoaded', () => {
-  document.getElementById('emergency-phone').value = localStorage.getItem('mz_emergency_phone') || '';
-  document.getElementById('user-name').value = localStorage.getItem('mz_user_name') || '';
-  document.getElementById('user-email').value = localStorage.getItem('mz_user_email') || '';
-  const savedTier = localStorage.getItem('mz_tier');
-  if (savedTier) document.getElementById('current-tier-label').textContent = `${savedTier} (Активний)`;
-  initWakeWordListener();
-});
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
