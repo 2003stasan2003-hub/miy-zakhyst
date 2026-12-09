@@ -8,7 +8,59 @@ const GROQ_API_KEY = (process.env.GROQ_API_KEY || '').trim();
 app.use(express.json({ limit: '15mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Беззвучне розпізнавання мовлення через Groq Whisper (без системного біпу Android)
+let cachedChatModel = null;
+let cachedWhisperModel = null;
+
+// Автоматичний вибір доступної моделі у вашому акаунті Groq
+async function getAvailableModels() {
+  if (cachedChatModel && cachedWhisperModel) {
+    return { chatModel: cachedChatModel, whisperModel: cachedWhisperModel };
+  }
+
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/models', {
+      headers: { Authorization: `Bearer ${GROQ_API_KEY}` }
+    });
+    const data = await res.json();
+    const ids = Array.isArray(data.data) ? data.data.map((m) => m.id) : [];
+
+    // Вибір моделі для розпізнавання голосу (Whisper)
+    const whisperPriority = [
+      'whisper-large-v3-turbo',
+      'whisper-large-v3',
+      'distil-whisper-large-v3-en'
+    ];
+    cachedWhisperModel =
+      whisperPriority.find((id) => ids.includes(id)) ||
+      ids.find((id) => id.includes('whisper')) ||
+      'whisper-large-v3-turbo';
+
+    // Вибір текстової моделі для юридичного аналізу
+    const chatPriority = [
+      'llama-3.3-70b-versatile',
+      'llama-3.1-8b-instant',
+      'meta-llama/llama-4-scout-17b-16e-instruct',
+      'meta-llama/llama-4-maverick-17b-128e-instruct',
+      'qwen/qwen3-32b',
+      'qwen-qwq-32b',
+      'gemma2-9b-it'
+    ];
+    cachedChatModel =
+      chatPriority.find((id) => ids.includes(id)) ||
+      ids.find((id) => !id.includes('whisper') && !id.includes('guard') && !id.includes('tts')) ||
+      'llama-3.1-8b-instant';
+
+    console.log(`Обрані моделі Groq -> Чат: ${cachedChatModel}, Аудіо: ${cachedWhisperModel}`);
+  } catch (err) {
+    console.error('Не вдалося отримати список моделей Groq:', err);
+    cachedChatModel = 'llama-3.1-8b-instant';
+    cachedWhisperModel = 'whisper-large-v3-turbo';
+  }
+
+  return { chatModel: cachedChatModel, whisperModel: cachedWhisperModel };
+}
+
+// Беззвучне розпізнавання мовлення через Groq Whisper
 app.post('/api/transcribe-audio', async (req, res) => {
   try {
     if (!GROQ_API_KEY) {
@@ -25,11 +77,12 @@ app.post('/api/transcribe-audio', async (req, res) => {
       return res.json({ text: '' });
     }
 
+    const { whisperModel } = await getAvailableModels();
     const ext = (mimeType && mimeType.includes('mp4')) ? 'mp4' : 'webm';
     const formData = new FormData();
     const blob = new Blob([audioBuffer], { type: mimeType || 'audio/webm' });
     formData.append('file', blob, `speech.${ext}`);
-    formData.append('model', 'whisper-large-v3-turbo');
+    formData.append('model', whisperModel);
     formData.append('language', 'uk');
     formData.append('response_format', 'json');
 
@@ -44,13 +97,13 @@ app.post('/api/transcribe-audio', async (req, res) => {
     if (!response.ok) {
       const errText = await response.text();
       console.error('Groq Whisper error:', errText);
+      cachedWhisperModel = null;
       return res.json({ text: '' });
     }
 
     const data = await response.json();
     const cleanText = (data.text || '').trim();
 
-    // Відсіюємо типові галюцинації Whisper на повній тиші
     const ignorePhrases = [
       'дякую за перегляд',
       'субтитри створив',
@@ -68,7 +121,7 @@ app.post('/api/transcribe-audio', async (req, res) => {
   }
 });
 
-// Юридичний аналіз діалогу через Groq Llama 3.3 70B
+// Юридичний аналіз діалогу
 app.post('/api/analyze', async (req, res) => {
   try {
     if (!GROQ_API_KEY) {
@@ -77,6 +130,7 @@ app.post('/api/analyze', async (req, res) => {
       });
     }
 
+    const { chatModel } = await getAvailableModels();
     const { text, scenario, history } = req.body || {};
     const historyContext = Array.isArray(history) && history.length
       ? history.map((h) => `[${h.time}] ${h.text}`).join('\n')
@@ -96,7 +150,7 @@ app.post('/api/analyze', async (req, res) => {
         Authorization: `Bearer ${GROQ_API_KEY}`
       },
       body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
+        model: chatModel,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: `Поточна ситуація / остання репліка:\n${historyContext}\n\nНовий фрагмент: ${text}` }
@@ -108,6 +162,7 @@ app.post('/api/analyze', async (req, res) => {
 
     const data = await response.json();
     if (!response.ok) {
+      cachedChatModel = null;
       const msg = data.error?.message || 'Помилка запиту до Groq';
       return res.json({ error: msg });
     }
