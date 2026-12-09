@@ -4,11 +4,12 @@ const state = {
   scenario: 'street',
   tier: localStorage.getItem('mz_tier') || 'guest',
   emergencyPhone: localStorage.getItem('mz_phone') || '',
-  wakeWordEnabled: localStorage.getItem('mz_wake') !== 'false',
+  wakeWordEnabled: localStorage.getItem('mz_wake') === 'true', // за замовчуванням вимкнено, щоб не біпкав мікрофон у фоні
   mediaRecorder: null,
-  videoStream: null,
+  audioChunkRecorder: null,
+  mediaStream: null,
   recordedChunks: [],
-  recognition: null,
+  audioInterval: null,
   wakeRecognition: null,
   timerInterval: null,
   secondsElapsed: 0,
@@ -69,7 +70,6 @@ function initUI() {
   const sosGpsBtn = document.getElementById('sos-gps-btn');
   if (sosGpsBtn) sosGpsBtn.addEventListener('click', sendEmergencyGPS);
 
-  // Кнопки дозволів, оновлення кешу та скидання всіх даних у Налаштуваннях
   const openPermsBtn = document.getElementById('open-perms-btn');
   if (openPermsBtn) {
     openPermsBtn.addEventListener('click', () => showPermissionsModal(true));
@@ -103,7 +103,6 @@ function initPermissionsWizard() {
     });
   }
 
-  // Показуємо вікно дозволів автоматично при першому запуску або після встановлення PWA
   const alreadyPrompted = localStorage.getItem('mz_perms_prompted');
   if (!alreadyPrompted) {
     showPermissionsModal(false);
@@ -152,14 +151,12 @@ async function requestAllPermissions() {
   const grantBtn = document.getElementById('grant-all-perms-btn');
   if (grantBtn) grantBtn.textContent = '⏳ Запит системних дозволів...';
 
-  // 1. Запит Камери та Мікрофона одним системним діалогом
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
     stream.getTracks().forEach((t) => t.stop());
     updatePermBadge('perm-cam-status', 'granted');
     updatePermBadge('perm-mic-status', 'granted');
   } catch (err) {
-    // Якщо заблоковано одне з двох — перевіряємо окремо
     try {
       const vStream = await navigator.mediaDevices.getUserMedia({ video: true });
       vStream.getTracks().forEach((t) => t.stop());
@@ -177,7 +174,6 @@ async function requestAllPermissions() {
     }
   }
 
-  // 2. Запит Геолокації (GPS)
   await new Promise((resolve) => {
     if (!navigator.geolocation) {
       updatePermBadge('perm-geo-status', 'denied');
@@ -197,7 +193,6 @@ async function requestAllPermissions() {
     );
   });
 
-  // 3. Запит сповіщень (якщо підтримується)
   if ('Notification' in window && Notification.permission === 'default') {
     try { await Notification.requestPermission(); } catch (_) {}
   }
@@ -238,14 +233,10 @@ async function resetAllAppData() {
   if (!confirmed) return;
 
   try {
-    // 1. Зупиняємо запис, якщо активний
     if (state.isRecording) await stopDefense();
-
-    // 2. Очищаємо localStorage та sessionStorage
     localStorage.clear();
     sessionStorage.clear();
 
-    // 3. Видаляємо базу IndexedDB з архівом
     await new Promise((resolve) => {
       const req = indexedDB.deleteDatabase('MiyZakhystDB');
       req.onsuccess = resolve;
@@ -253,7 +244,6 @@ async function resetAllAppData() {
       req.onblocked = resolve;
     });
 
-    // 4. Видаляємо весь кеш та реєстрації Service Worker
     if ('caches' in window) {
       const keys = await caches.keys();
       await Promise.all(keys.map((k) => caches.delete(k)));
@@ -316,7 +306,7 @@ function initScenarios() {
   });
 }
 
-// === ГОЛОВНИЙ ЗАХИСТ (ВІДЕО + РОЗПІЗНАВАННЯ МОВИ) ===
+// === ГОЛОВНИЙ ЗАХИСТ (БЕЗЗВУЧНИЙ ЗАПИС ВІДЕО + ЗВУК + WHISPER ШІ) ===
 async function toggleDefense() {
   if (state.isRecording) {
     await stopDefense();
@@ -328,33 +318,52 @@ async function toggleDefense() {
 async function startDefense() {
   if (state.wakeRecognition) {
     try { state.wakeRecognition.stop(); } catch (_) {}
+    state.wakeRecognition = null;
   }
 
+  const micBadge = document.getElementById('mic-live-badge');
+
   try {
-    // audio: false звільняє мікрофон для SpeechRecognition на Android Chrome
-    state.videoStream = await navigator.mediaDevices.getUserMedia({
+    // Єдиний потік відео + аудіо: мікрофон вмикається ОДИН раз і працює абсолютно беззвучно
+    state.mediaStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'environment' },
-      audio: false
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true
+      }
     });
 
     const preview = document.getElementById('camera-preview');
     if (preview) {
-      preview.srcObject = state.videoStream;
+      preview.srcObject = state.mediaStream;
       preview.play().catch(() => {});
     }
 
     state.recordedChunks = [];
-    const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp8')
-      ? 'video/webm;codecs=vp8'
+    const videoMime = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
+      ? 'video/webm;codecs=vp8,opus'
       : 'video/webm';
 
-    state.mediaRecorder = new MediaRecorder(state.videoStream, { mimeType });
+    state.mediaRecorder = new MediaRecorder(state.mediaStream, { mimeType: videoMime });
     state.mediaRecorder.ondataavailable = (e) => {
       if (e.data && e.data.size > 0) state.recordedChunks.push(e.data);
     };
     state.mediaRecorder.start(1000);
+
+    if (micBadge) {
+      micBadge.textContent = '🎙️ Тихий запис активний';
+      micBadge.style.color = '#34d399';
+    }
+
+    // Запускаємо циклічну відправку 6-секундних аудіофрагментів у Groq Whisper без перезапуску мікрофона
+    startSilentWhisperLoop(state.mediaStream);
   } catch (err) {
-    console.warn('Камера недоступна, запуск у режимі аудіо-адвоката:', err);
+    console.warn('Помилка доступу до камери/мікрофона:', err);
+    if (micBadge) {
+      micBadge.textContent = '⚠️ Немає доступу до мікрофона';
+      micBadge.style.color = '#f87171';
+    }
   }
 
   state.isRecording = true;
@@ -363,18 +372,98 @@ async function startDefense() {
 
   updateDefenseUI(true);
   startTimer();
-  startSpeechRecognition();
   requestLegalAdvice(`Почато фіксацію. Активний сценарій: ${SCENARIOS[state.scenario]}. Дай першу коротку пораду з чого почати розмову.`);
+}
+
+function startSilentWhisperLoop(stream) {
+  const audioTracks = stream.getAudioTracks();
+  if (!audioTracks.length) return;
+
+  const audioOnlyStream = new MediaStream(audioTracks);
+  const audioMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+    ? 'audio/webm;codecs=opus'
+    : 'audio/webm';
+
+  const recordSlice = () => {
+    if (!state.isRecording || !state.mediaStream) return;
+
+    let sliceChunks = [];
+    let sliceRecorder;
+    try {
+      sliceRecorder = new MediaRecorder(audioOnlyStream, { mimeType: audioMime });
+    } catch (_) {
+      return;
+    }
+
+    sliceRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) sliceChunks.push(e.data);
+    };
+
+    sliceRecorder.onstop = async () => {
+      if (!sliceChunks.length || !state.isRecording) return;
+      const audioBlob = new Blob(sliceChunks, { type: audioMime });
+      await sendAudioToWhisper(audioBlob, audioMime);
+    };
+
+    sliceRecorder.start();
+    setTimeout(() => {
+      if (sliceRecorder.state !== 'inactive') {
+        try { sliceRecorder.stop(); } catch (_) {}
+      }
+    }, 5500);
+  };
+
+  recordSlice();
+  state.audioInterval = setInterval(recordSlice, 6000);
+}
+
+async function sendAudioToWhisper(blob, mimeType) {
+  const adviceEl = document.getElementById('ai-advice-text');
+  const micBadge = document.getElementById('mic-live-badge');
+
+  try {
+    const buffer = await blob.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    for (let i = 0; i < bytes.byteLength; i++) {
+      binary += String.fromCharCode(bytes[i]);
+    }
+    const audioBase64 = btoa(binary);
+
+    const res = await fetch('/api/transcribe-audio', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audioBase64, mimeType })
+    });
+
+    const data = await res.json();
+    if (data.text && data.text.length > 2) {
+      const cleanPhrase = data.text.trim();
+      state.transcriptHistory.push({
+        time: new Date().toLocaleTimeString('uk-UA'),
+        text: cleanPhrase
+      });
+
+      if (micBadge) {
+        micBadge.textContent = '🎙️ Мовлення розпізнано';
+        micBadge.style.color = '#38bdf8';
+      }
+
+      if (adviceEl) {
+        adviceEl.innerHTML = `<span style="color:#38bdf8;">🗣️ Почуто: «${escapeHtml(cleanPhrase)}»</span><br>⏳ Аналіз ШІ-адвоката...`;
+      }
+
+      await requestLegalAdvice(cleanPhrase);
+    }
+  } catch (err) {
+    console.warn('Помилка відправки аудіо:', err);
+  }
 }
 
 async function stopDefense() {
   state.isRecording = false;
   clearInterval(state.timerInterval);
-
-  if (state.recognition) {
-    try { state.recognition.stop(); } catch (_) {}
-    state.recognition = null;
-  }
+  clearInterval(state.audioInterval);
 
   if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
     await new Promise((resolve) => {
@@ -383,9 +472,9 @@ async function stopDefense() {
     });
   }
 
-  if (state.videoStream) {
-    state.videoStream.getTracks().forEach((t) => t.stop());
-    state.videoStream = null;
+  if (state.mediaStream) {
+    state.mediaStream.getTracks().forEach((t) => t.stop());
+    state.mediaStream = null;
   }
 
   if (state.recordedChunks.length > 0 || state.transcriptHistory.length > 0) {
@@ -418,87 +507,6 @@ function startTimer() {
     const secs = String(state.secondsElapsed % 60).padStart(2, '0');
     if (timerEl) timerEl.textContent = `${mins}:${secs}`;
   }, 1000);
-}
-
-// === РОЗПІЗНАВАННЯ МОВЛЕННЯ (uk-UA) ===
-function startSpeechRecognition() {
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const adviceEl = document.getElementById('ai-advice-text');
-  const micBadge = document.getElementById('mic-live-badge');
-
-  if (!SpeechRecognition) {
-    if (adviceEl) adviceEl.textContent = 'Ваш браузер не підтримує голосове розпізнавання. Використовуйте Google Chrome.';
-    return;
-  }
-
-  const recognition = new SpeechRecognition();
-  recognition.lang = 'uk-UA';
-  recognition.continuous = true;
-  recognition.interimResults = true;
-
-  recognition.onstart = () => {
-    if (micBadge) {
-      micBadge.textContent = '🎙️ Мікрофон активний';
-      micBadge.style.color = '#34d399';
-    }
-  };
-
-  recognition.onresult = (event) => {
-    let interimText = '';
-    let finalText = '';
-
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const transcript = event.results[i][0].transcript;
-      if (event.results[i].isFinal) {
-        finalText += transcript + ' ';
-      } else {
-        interimText += transcript;
-      }
-    }
-
-    if (interimText && adviceEl) {
-      adviceEl.innerHTML = `<span style="opacity:0.75;">🎙️ Чую: «${escapeHtml(interimText)}»...</span>`;
-    }
-
-    if (finalText.trim()) {
-      const cleanPhrase = finalText.trim();
-      state.transcriptHistory.push({
-        time: new Date().toLocaleTimeString('uk-UA'),
-        text: cleanPhrase
-      });
-      if (adviceEl) {
-        adviceEl.innerHTML = `<span style="color:#38bdf8;">🗣️ Запит: «${escapeHtml(cleanPhrase)}»</span><br>⏳ Аналіз ШІ-адвоката...`;
-      }
-      requestLegalAdvice(cleanPhrase);
-    }
-  };
-
-  recognition.onerror = (event) => {
-    if (micBadge) {
-      micBadge.textContent = `⚠️ Помилка: ${event.error}`;
-      micBadge.style.color = '#f87171';
-    }
-    if (event.error === 'not-allowed' && adviceEl) {
-      adviceEl.textContent = '⚠️ Немає доступу до мікрофона. Відкрийте Меню → Перевірити та надати всі дозволи.';
-    }
-  };
-
-  recognition.onend = () => {
-    if (state.isRecording) {
-      setTimeout(() => {
-        if (state.isRecording) {
-          try { recognition.start(); } catch (_) {}
-        }
-      }, 300);
-    }
-  };
-
-  state.recognition = recognition;
-  try {
-    recognition.start();
-  } catch (e) {
-    console.warn('Не вдалося запустити розпізнавання мовлення:', e);
-  }
 }
 
 // === ЗАПИТ ДО ШІ-АДВОКАТА (GROQ) ===
@@ -537,7 +545,7 @@ async function requestLegalAdvice(spokenText) {
   }
 }
 
-// === ГОЛОСОВА АКТИВАЦІЯ «МІЙ ЗАХИСТ» ===
+// === ГОЛОСОВА АКТИВАЦІЯ «МІЙ ЗАХИСТ» (ОПЦІЙНО) ===
 function initWakeWord() {
   if (!state.wakeWordEnabled || state.isRecording) return;
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -561,7 +569,7 @@ function initWakeWord() {
 
   wake.onend = () => {
     if (state.wakeWordEnabled && !state.isRecording) {
-      setTimeout(() => initWakeWord(), 1000);
+      setTimeout(() => initWakeWord(), 1500);
     }
   };
 
@@ -697,12 +705,10 @@ function initPWAInstall() {
       state.deferredPrompt = null;
       const banner = document.getElementById('install-banner');
       if (banner) banner.style.display = 'none';
-      // Після встановлення PWA одразу пропонуємо надати всі дозволи
       showPermissionsModal(true);
     });
   }
 
-  // Якщо додаток щойно відкрили вже як встановлену програму (standalone) — перевіряємо дозволи
   window.addEventListener('appinstalled', () => {
     showPermissionsModal(true);
   });
