@@ -1,95 +1,127 @@
 const express = require('express');
 const path = require('path');
-
 const app = express();
-const PORT = process.env.PORT || 3000;
 
-app.use(express.json({ limit: '10mb' }));
+const PORT = process.env.PORT || 10000;
+const GROQ_API_KEY = (process.env.GROQ_API_KEY || '').trim();
+
+app.use(express.json({ limit: '15mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Юридична база підказок для 6 сценаріїв (Законодавство України)
-const SCENARIOS_CONTEXT = {
-  pedestrian: 'Перевірка документів на вулиці: ст. 32 ЗУ "Про Національну поліцію" (виключний перелік підстав для перевірки), ст. 34 (поверхнева перевірка), ст. 63 Конституції України.',
-  vehicle: 'Зупинка авто: ст. 35 ЗУ "Про Національну поліцію" (10 законних підстав для зупинки), ст. 16 ЗУ "Про дорожній рух", вимога предʼявити докази порушення (ст. 251 КУпАП).',
-  border: 'Перетин кордону: Правила перетинання державного кордону (Постанова КМУ №57), право на отримання письмового рішення про відмову у перетині кордону з обґрунтуванням.',
-  customs: 'Митний контроль: Митний кодекс України, права громадянина під час огляду речей, обовʼязковість складання акту огляду та залучення понятих.',
-  property: 'Майнові та земельні спори: ст. 30 Конституції України (недоторканність житла), ст. 319, 321 ЦК України, заборона проникнення без ухвали суду.',
-  utility: 'Аварійні ситуації та ЖКГ: ЗУ "Про житлово-комунальні послуги", Постанова КМУ №151 (порядок фіксації неналежного надання послуг та складання акту-претензії).',
-  sos_kids: 'Дитячий режим (SOS Kids): Конвенція ООН про права дитини, ст. 224 КУпАП / КПК України (опитування неповнолітніх виключно у присутності батьків або законних представників).'
-};
-
-// Маршрут для юридичного аналізу та діаризації через Groq API
-app.post('/api/analyze', async (req, res) => {
-  const { transcript, scenario } = req.body;
-  const apiKey = process.env.GROQ_API_KEY;
-
-  if (!apiKey) {
-    return res.status(500).json({
-      error: 'Ключ GROQ_API_KEY не налаштовано на сервері Render.'
-    });
-  }
-
-  if (!transcript || !transcript.trim()) {
-    return res.json({
-      dialogue: [],
-      advice: 'Очікування мовлення для юридичного аналізу...'
-    });
-  }
-
-  const legalContext = SCENARIOS_CONTEXT[scenario] || SCENARIOS_CONTEXT.pedestrian;
-
-  const systemPrompt = `Ти — професійний український адвокат у реальному часі в додатку "Мій захист".
-Контекст поточної ситуації: ${legalContext}
-
-Твоє завдання:
-1. Розділити надану розшифровку розмови на репліки з ролями "Ви" (користувач, який захищає свої права) та "Співрозмовник" (представник влади, поліції чи інша сторона).
-2. Надати коротку, чітку, спокійну юридичну пораду українською мовою (до 2-3 речень): що саме зараз варто сказати користувачу та на яку статтю закону посилатися.
-
-Відповідай СТРОГО у форматі JSON без маркдауну:
-{
-  "dialogue": [
-    {"speaker": "Співрозмовник", "text": "..."},
-    {"speaker": "Ви", "text": "..."}
-  ],
-  "advice": "..."
-}`;
-
+// Беззвучне розпізнавання мовлення через Groq Whisper (без системного біпу Android)
+app.post('/api/transcribe-audio', async (req, res) => {
   try {
+    if (!GROQ_API_KEY) {
+      return res.status(400).json({ error: 'Не задано GROQ_API_KEY у налаштуваннях Render' });
+    }
+
+    const { audioBase64, mimeType } = req.body || {};
+    if (!audioBase64) {
+      return res.json({ text: '' });
+    }
+
+    const audioBuffer = Buffer.from(audioBase64, 'base64');
+    if (audioBuffer.length < 2500) {
+      return res.json({ text: '' });
+    }
+
+    const ext = (mimeType && mimeType.includes('mp4')) ? 'mp4' : 'webm';
+    const formData = new FormData();
+    const blob = new Blob([audioBuffer], { type: mimeType || 'audio/webm' });
+    formData.append('file', blob, `speech.${ext}`);
+    formData.append('model', 'whisper-large-v3-turbo');
+    formData.append('language', 'uk');
+    formData.append('response_format', 'json');
+
+    const response = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${GROQ_API_KEY}`
+      },
+      body: formData
+    });
+
+    if (!response.ok) {
+      const errText = await response.text();
+      console.error('Groq Whisper error:', errText);
+      return res.json({ text: '' });
+    }
+
+    const data = await response.json();
+    const cleanText = (data.text || '').trim();
+
+    // Відсіюємо типові галюцинації Whisper на повній тиші
+    const ignorePhrases = [
+      'дякую за перегляд',
+      'субтитри створив',
+      'продовження слідує',
+      'підписуйтесь на канал'
+    ];
+    if (ignorePhrases.some((p) => cleanText.toLowerCase().includes(p))) {
+      return res.json({ text: '' });
+    }
+
+    res.json({ text: cleanText });
+  } catch (err) {
+    console.error('Transcribe error:', err);
+    res.json({ text: '' });
+  }
+});
+
+// Юридичний аналіз діалогу через Groq Llama 3.3 70B
+app.post('/api/analyze', async (req, res) => {
+  try {
+    if (!GROQ_API_KEY) {
+      return res.json({
+        advice: '⚠️ Ключ GROQ_API_KEY не підключено на сервері. Зберігайте спокій та посилайтеся на ст. 63 Конституції України.'
+      });
+    }
+
+    const { text, scenario, history } = req.body || {};
+    const historyContext = Array.isArray(history) && history.length
+      ? history.map((h) => `[${h.time}] ${h.text}`).join('\n')
+      : text;
+
+    const systemPrompt = `Ти — оперативний український адвокат у мобільному додатку "Мій захист".
+Сценарій користувача: ${scenario || 'Загальна перевірка'}.
+Твоє завдання:
+1. Проаналізувати почуте в діалозі (може говорити як користувач, так і поліцейський/посадовець).
+2. Дати конкретну, чітку інструкцію дій (2–4 речення) українською мовою.
+3. Обов'язково вказувати точні статті законів України (Конституція України, ЗУ "Про Національну поліцію", КУпАП, КПК тощо) та готову коротку фразу, яку користувач має сказати вголос прямо зараз.`;
+
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${GROQ_API_KEY}`
       },
       body: JSON.stringify({
         model: 'llama-3.3-70b-versatile',
         messages: [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: `Розшифровка розмови:\n${transcript}` }
+          { role: 'user', content: `Поточна ситуація / остання репліка:\n${historyContext}\n\nНовий фрагмент: ${text}` }
         ],
-        temperature: 0.2,
-        response_format: { type: 'json_object' }
+        temperature: 0.3,
+        max_tokens: 320
       })
     });
 
+    const data = await response.json();
     if (!response.ok) {
-      const errText = await response.text();
-      throw new Error(`Groq API error: ${response.status} ${errText}`);
+      const msg = data.error?.message || 'Помилка запиту до Groq';
+      return res.json({ error: msg });
     }
 
-    const data = await response.json();
-    const content = JSON.parse(data.choices[0].message.content);
-    res.json(content);
-  } catch (error) {
-    console.error('Помилка аналізу:', error);
-    res.status(500).json({
-      error: 'Помилка звʼязку з ШІ-асистентом.',
-      advice: 'Зберігайте спокій, ведіть фіксацію та посилайтеся на ст. 63 Конституції України.'
-    });
+    const advice = data.choices?.[0]?.message?.content?.trim() ||
+      'Зберігайте спокій, ведіть відеофіксацію та вимагайте назвати законну підставу звернення (ст. 18, 32 ЗУ «Про Національну поліцію»).';
+
+    res.json({ advice });
+  } catch (err) {
+    console.error('Analyze error:', err);
+    res.status(500).json({ error: 'Внутрішня помилка сервера аналізу' });
   }
 });
 
-// Віддача головної сторінки для всіх інших маршрутів
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
