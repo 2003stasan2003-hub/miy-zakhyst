@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: miy-zakhyst
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: GROQ_API_KEY
+        sync: false
