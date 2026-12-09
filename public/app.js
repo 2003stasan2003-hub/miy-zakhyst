@@ -4,9 +4,8 @@ const state = {
   scenario: 'street',
   tier: localStorage.getItem('mz_tier') || 'guest',
   emergencyPhone: localStorage.getItem('mz_phone') || '',
-  wakeWordEnabled: localStorage.getItem('mz_wake') === 'true', // за замовчуванням вимкнено, щоб не біпкав мікрофон у фоні
+  wakeWordEnabled: localStorage.getItem('mz_wake') === 'true',
   mediaRecorder: null,
-  audioChunkRecorder: null,
   mediaStream: null,
   recordedChunks: [],
   audioInterval: null,
@@ -14,6 +13,8 @@ const state = {
   timerInterval: null,
   secondsElapsed: 0,
   transcriptHistory: [],
+  adviceLog: [],
+  userScrolledManually: false,
   lastAiCall: 0,
   deferredPrompt: null
 };
@@ -83,6 +84,60 @@ function initUI() {
   const resetAllBtn = document.getElementById('reset-all-data-btn');
   if (resetAllBtn) {
     resetAllBtn.addEventListener('click', resetAllAppData);
+  }
+
+  // Відстежуємо ручне гортання картки ШІ-адвоката, щоб не збивати позицію читання
+  const adviceEl = document.getElementById('ai-advice-text');
+  if (adviceEl) {
+    adviceEl.addEventListener('touchstart', () => {
+      state.userScrolledManually = true;
+    }, { passive: true });
+
+    adviceEl.addEventListener('scroll', () => {
+      const nearBottom = adviceEl.scrollHeight - adviceEl.scrollTop - adviceEl.clientHeight < 35;
+      if (nearBottom) {
+        state.userScrolledManually = false;
+      }
+    });
+  }
+}
+
+// === ДОДАВАННЯ ПОВІДОМЛЕННЯ У СТРІЧКУ ШІ-АДВОКАТА ===
+function appendAdviceEntry({ question = '', advice = '', isError = false }) {
+  const adviceEl = document.getElementById('ai-advice-text');
+  if (!adviceEl) return;
+
+  const timeStr = new Date().toLocaleTimeString('uk-UA', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
+
+  state.adviceLog.push({ time: timeStr, question, advice, isError });
+
+  if (state.adviceLog.length === 1) {
+    adviceEl.innerHTML = '';
+  }
+
+  const entryDiv = document.createElement('div');
+  entryDiv.className = 'ai-log-entry';
+
+  let html = `<div class="ai-log-time">⏱ ${escapeHtml(timeStr)}</div>`;
+  if (question) {
+    html += `<div class="ai-log-question">🗣️ «${escapeHtml(question)}»</div>`;
+  }
+  if (isError) {
+    html += `<div class="ai-log-error">⚠️ ${escapeHtml(advice)}</div>`;
+  } else {
+    html += `<div class="ai-log-answer">${escapeHtml(advice)}</div>`;
+  }
+
+  entryDiv.innerHTML = html;
+  adviceEl.appendChild(entryDiv);
+
+  // Прокручуємо вниз лише якщо користувач зараз не гортає текст вручну
+  if (!state.userScrolledManually) {
+    adviceEl.scrollTop = adviceEl.scrollHeight;
   }
 }
 
@@ -300,7 +355,7 @@ function initScenarios() {
       card.classList.add('active');
       state.scenario = card.getAttribute('data-scenario') || 'street';
       if (state.isRecording) {
-        requestLegalAdvice(`Користувач змінив сценарій на: ${SCENARIOS[state.scenario]}`);
+        requestLegalAdvice(`Користувач змінив сценарій на: ${SCENARIOS[state.scenario]}`, '');
       }
     });
   });
@@ -322,9 +377,19 @@ async function startDefense() {
   }
 
   const micBadge = document.getElementById('mic-live-badge');
+  const adviceEl = document.getElementById('ai-advice-text');
+
+  state.isRecording = true;
+  state.secondsElapsed = 0;
+  state.transcriptHistory = [];
+  state.adviceLog = [];
+  state.userScrolledManually = false;
+
+  if (adviceEl) {
+    adviceEl.innerHTML = '<div style="opacity:0.75;font-size:0.88em;">⏳ Підключення ШІ-адвоката...</div>';
+  }
 
   try {
-    // Єдиний потік відео + аудіо: мікрофон вмикається ОДИН раз і працює абсолютно беззвучно
     state.mediaStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: 'environment' },
       audio: {
@@ -356,7 +421,6 @@ async function startDefense() {
       micBadge.style.color = '#34d399';
     }
 
-    // Запускаємо циклічну відправку 6-секундних аудіофрагментів у Groq Whisper без перезапуску мікрофона
     startSilentWhisperLoop(state.mediaStream);
   } catch (err) {
     console.warn('Помилка доступу до камери/мікрофона:', err);
@@ -366,13 +430,12 @@ async function startDefense() {
     }
   }
 
-  state.isRecording = true;
-  state.secondsElapsed = 0;
-  state.transcriptHistory = [];
-
   updateDefenseUI(true);
   startTimer();
-  requestLegalAdvice(`Почато фіксацію. Активний сценарій: ${SCENARIOS[state.scenario]}. Дай першу коротку пораду з чого почати розмову.`);
+  requestLegalAdvice(
+    `Почато фіксацію. Активний сценарій: ${SCENARIOS[state.scenario]}. Дай першу коротку пораду з чого почати розмову.`,
+    ''
+  );
 }
 
 function startSilentWhisperLoop(stream) {
@@ -418,7 +481,6 @@ function startSilentWhisperLoop(stream) {
 }
 
 async function sendAudioToWhisper(blob, mimeType) {
-  const adviceEl = document.getElementById('ai-advice-text');
   const micBadge = document.getElementById('mic-live-badge');
 
   try {
@@ -449,11 +511,7 @@ async function sendAudioToWhisper(blob, mimeType) {
         micBadge.style.color = '#38bdf8';
       }
 
-      if (adviceEl) {
-        adviceEl.innerHTML = `<span style="color:#38bdf8;">🗣️ Почуто: «${escapeHtml(cleanPhrase)}»</span><br>⏳ Аналіз ШІ-адвоката...`;
-      }
-
-      await requestLegalAdvice(cleanPhrase);
+      await requestLegalAdvice(cleanPhrase, cleanPhrase);
     }
   } catch (err) {
     console.warn('Помилка відправки аудіо:', err);
@@ -510,8 +568,7 @@ function startTimer() {
 }
 
 // === ЗАПИТ ДО ШІ-АДВОКАТА (GROQ) ===
-async function requestLegalAdvice(spokenText) {
-  const adviceEl = document.getElementById('ai-advice-text');
+async function requestLegalAdvice(promptText, spokenPhrase = '') {
   const now = Date.now();
   if (now - state.lastAiCall < 1500) return;
   state.lastAiCall = now;
@@ -521,31 +578,28 @@ async function requestLegalAdvice(spokenText) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        text: spokenText,
+        text: promptText,
         scenario: SCENARIOS[state.scenario] || state.scenario,
         history: state.transcriptHistory.slice(-6)
       })
     });
 
     const data = await response.json();
-    if (adviceEl) {
-      if (data.error) {
-        adviceEl.innerHTML = `⚠️ <strong>Помилка сервера:</strong> ${escapeHtml(data.error)}`;
-      } else if (data.advice) {
-        const lastPhrase = state.transcriptHistory.length
-          ? `<div style="font-size:0.85em;opacity:0.8;margin-bottom:6px;">🗣️ «${escapeHtml(state.transcriptHistory[state.transcriptHistory.length - 1].text)}»</div>`
-          : '';
-        adviceEl.innerHTML = `${lastPhrase}<div>${escapeHtml(data.advice)}</div>`;
-      }
+    if (data.error) {
+      appendAdviceEntry({ question: spokenPhrase, advice: data.error, isError: true });
+    } else if (data.advice) {
+      appendAdviceEntry({ question: spokenPhrase, advice: data.advice, isError: false });
     }
   } catch (err) {
-    if (adviceEl) {
-      adviceEl.textContent = '⚠️ Немає зв’язку із сервером ШІ-адвоката. Перевірте інтернет-з’єднання.';
-    }
+    appendAdviceEntry({
+      question: spokenPhrase,
+      advice: 'Немає зв’язку із сервером ШІ-адвоката. Перевірте інтернет-з’єднання.',
+      isError: true
+    });
   }
 }
 
-// === ГОЛОСОВА АКТИВАЦІЯ «МІЙ ЗАХИСТ» (ОПЦІЙНО) ===
+// === ГОЛОСОВА АКТИВАЦІЯ «МІЙ ЗАХИСТ» ===
 function initWakeWord() {
   if (!state.wakeWordEnabled || state.isRecording) return;
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
