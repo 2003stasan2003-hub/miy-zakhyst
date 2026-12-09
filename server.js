@@ -24,7 +24,6 @@ async function getAvailableModels() {
     const data = await res.json();
     const ids = Array.isArray(data.data) ? data.data.map((m) => m.id) : [];
 
-    // Вибір моделі для розпізнавання голосу (Whisper)
     const whisperPriority = [
       'whisper-large-v3-turbo',
       'whisper-large-v3',
@@ -35,19 +34,24 @@ async function getAvailableModels() {
       ids.find((id) => id.includes('whisper')) ||
       'whisper-large-v3-turbo';
 
-    // Вибір текстової моделі для юридичного аналізу
     const chatPriority = [
       'llama-3.3-70b-versatile',
-      'llama-3.1-8b-instant',
-      'meta-llama/llama-4-scout-17b-16e-instruct',
       'meta-llama/llama-4-maverick-17b-128e-instruct',
+      'meta-llama/llama-4-scout-17b-16e-instruct',
+      'llama-3.1-8b-instant',
+      'gemma2-9b-it',
       'qwen/qwen3-32b',
-      'qwen-qwq-32b',
-      'gemma2-9b-it'
+      'qwen-qwq-32b'
     ];
     cachedChatModel =
       chatPriority.find((id) => ids.includes(id)) ||
-      ids.find((id) => !id.includes('whisper') && !id.includes('guard') && !id.includes('tts')) ||
+      ids.find(
+        (id) =>
+          !id.includes('whisper') &&
+          !id.includes('guard') &&
+          !id.includes('tts') &&
+          !id.includes('orpheus')
+      ) ||
       'llama-3.1-8b-instant';
 
     console.log(`Обрані моделі Groq -> Чат: ${cachedChatModel}, Аудіо: ${cachedWhisperModel}`);
@@ -73,12 +77,12 @@ app.post('/api/transcribe-audio', async (req, res) => {
     }
 
     const audioBuffer = Buffer.from(audioBase64, 'base64');
-    if (audioBuffer.length < 2500) {
+    if (audioBuffer.length < 3000) {
       return res.json({ text: '' });
     }
 
     const { whisperModel } = await getAvailableModels();
-    const ext = (mimeType && mimeType.includes('mp4')) ? 'mp4' : 'webm';
+    const ext = mimeType && mimeType.includes('mp4') ? 'mp4' : 'webm';
     const formData = new FormData();
     const blob = new Blob([audioBuffer], { type: mimeType || 'audio/webm' });
     formData.append('file', blob, `speech.${ext}`);
@@ -126,22 +130,25 @@ app.post('/api/analyze', async (req, res) => {
   try {
     if (!GROQ_API_KEY) {
       return res.json({
-        advice: '⚠️ Ключ GROQ_API_KEY не підключено на сервері. Зберігайте спокій та посилайтеся на ст. 63 Конституції України.'
+        advice:
+          '⚠️ Ключ GROQ_API_KEY не підключено на сервері. Зберігайте спокій та посилайтеся на ст. 63 Конституції України.'
       });
     }
 
     const { chatModel } = await getAvailableModels();
     const { text, scenario, history } = req.body || {};
-    const historyContext = Array.isArray(history) && history.length
-      ? history.map((h) => `[${h.time}] ${h.text}`).join('\n')
-      : text;
+    const historyContext =
+      Array.isArray(history) && history.length
+        ? history.map((h) => `[${h.time}] ${h.text}`).join('\n')
+        : text;
 
     const systemPrompt = `Ти — оперативний український адвокат у мобільному додатку "Мій захист".
 Сценарій користувача: ${scenario || 'Загальна перевірка'}.
+Відповідай ТІЛЬКИ українською мовою без будь-яких технічних тегів.
 Твоє завдання:
-1. Проаналізувати почуте в діалозі (може говорити як користувач, так і поліцейський/посадовець).
-2. Дати конкретну, чітку інструкцію дій (2–4 речення) українською мовою.
-3. Обов'язково вказувати точні статті законів України (Конституція України, ЗУ "Про Національну поліцію", КУпАП, КПК тощо) та готову коротку фразу, яку користувач має сказати вголос прямо зараз.`;
+1. Проаналізувати конкретну ситуацію з репліки (що саме вимагають або запитують).
+2. Дати чітку, практичну пораду дій (2–4 речення) саме по цій ситуації.
+3. Назвати точні статті законів України (Конституція України, ЗУ "Про Національну поліцію", КУпАП, КПК) та готову коротку фразу, яку користувач має сказати вголос прямо зараз.`;
 
     const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
@@ -153,10 +160,13 @@ app.post('/api/analyze', async (req, res) => {
         model: chatModel,
         messages: [
           { role: 'system', content: systemPrompt },
-          { role: 'user', content: `Поточна ситуація / остання репліка:\n${historyContext}\n\nНовий фрагмент: ${text}` }
+          {
+            role: 'user',
+            content: `Історія розмови:\n${historyContext}\n\nОстання фраза для аналізу: ${text}`
+          }
         ],
-        temperature: 0.3,
-        max_tokens: 320
+        temperature: 0.35,
+        max_tokens: 450
       })
     });
 
@@ -167,10 +177,17 @@ app.post('/api/analyze', async (req, res) => {
       return res.json({ error: msg });
     }
 
-    const advice = data.choices?.[0]?.message?.content?.trim() ||
-      'Зберігайте спокій, ведіть відеофіксацію та вимагайте назвати законну підставу звернення (ст. 18, 32 ЗУ «Про Національну поліцію»).';
+    let rawContent = data.choices?.[0]?.message?.content || '';
+    // Видаляємо приховані блоки роздумів (<think>...</think>), якщо модель їх додає
+    rawContent = rawContent.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
 
-    res.json({ advice });
+    if (!rawContent) {
+      return res.json({
+        error: `Модель ${chatModel} повернула порожню відповідь. Спробуйте сказати репліку ще раз.`
+      });
+    }
+
+    res.json({ advice: rawContent, modelUsed: chatModel });
   } catch (err) {
     console.error('Analyze error:', err);
     res.status(500).json({ error: 'Внутрішня помилка сервера аналізу' });
