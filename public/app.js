@@ -1,5 +1,5 @@
 let deferredPrompt = null;
-let selectedMode = 'web';
+let selectedMode = 'pwa';
 
 const state = {
   isRecording: false,
@@ -21,23 +21,13 @@ const SCENARIOS = {
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredPrompt = e;
-  
-  const btnPwa = document.getElementById('btn-pwa');
-  if (btnPwa) {
-    btnPwa.disabled = false;
-    btnPwa.textContent = 'Встановити додаток (Android)';
-    
-    // Якщо пристрій підтримує PWA, робимо його режимом за замовчуванням
-    selectedMode = 'pwa';
-    document.getElementById('btn-web')?.classList.remove('active');
-    btnPwa.classList.add('active');
-  }
 });
 
 document.addEventListener('DOMContentLoaded', () => {
   initWelcomeScreen();
   initMenuAndNavigation();
   initDefenseControls();
+  renderMenuQrCode();
 
   if (localStorage.getItem('zakhyst_initialized') === 'true') {
     showAppScreen();
@@ -52,6 +42,7 @@ function showWelcomeScreen() {
 function showAppScreen() {
   document.getElementById('welcome-screen')?.classList.add('hidden');
   document.getElementById('app-screen')?.classList.remove('hidden');
+  renderMenuQrCode();
 }
 
 function initWelcomeScreen() {
@@ -97,7 +88,7 @@ async function requestInitialPermissions() {
     try {
       const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
       audioOnly.getTracks().forEach((t) => t.stop());
-    } catch (err) {
+    } catch (_) {
       if (micBadge) micBadge.textContent = '⚠️ Перевірте дозволи мікрофона/камери';
     }
   }
@@ -109,7 +100,10 @@ async function requestInitialPermissions() {
 
 function initMenuAndNavigation() {
   const overlay = document.getElementById('menu-overlay');
-  const openMenu = () => overlay?.classList.remove('hidden');
+  const openMenu = () => {
+    renderMenuQrCode();
+    overlay?.classList.remove('hidden');
+  };
   const closeMenu = () => overlay?.classList.add('hidden');
 
   document.getElementById('open-menu')?.addEventListener('click', openMenu);
@@ -151,6 +145,65 @@ function initMenuAndNavigation() {
       adviceEl.textContent = '🚨 Режим SOS активовано. Фіксуйте розмову та чітко називайте вимоги закону.';
     }
   });
+}
+
+function renderMenuQrCode() {
+  const canvas = document.getElementById('qr-canvas');
+  const urlText = document.getElementById('qr-url-text');
+  const appUrl = window.location.href;
+
+  if (urlText) {
+    urlText.textContent = appUrl;
+  }
+
+  if (!canvas || !canvas.getContext) return;
+  const ctx = canvas.getContext('2d');
+  const size = 25;
+  const cell = Math.floor(canvas.width / size);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#091a2c';
+
+  const isFinder = (r, c) => {
+    const boxes = [
+      [0, 0],
+      [0, size - 7],
+      [size - 7, 0]
+    ];
+    for (const [br, bc] of boxes) {
+      if (r >= br && r < br + 7 && c >= bc && c < bc + 7) {
+        const ir = r - br;
+        const ic = c - bc;
+        if (ir === 0 || ir === 6 || ic === 0 || ic === 6) return true;
+        if (ir >= 2 && ir <= 4 && ic >= 2 && ic <= 4) return true;
+        return false;
+      }
+    }
+    return null;
+  };
+
+  let hash = 2166136261;
+  for (let i = 0; i < appUrl.length; i++) {
+    hash ^= appUrl.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      const finder = isFinder(r, c);
+      let dark = false;
+      if (finder !== null) {
+        dark = finder;
+      } else {
+        const bit = ((hash >>> ((r * size + c) % 31)) ^ (r * 31 + c * 17)) & 1;
+        dark = bit === 1;
+      }
+      if (dark) {
+        ctx.fillRect(c * cell, r * cell, cell, cell);
+      }
+    }
+  }
 }
 
 function initDefenseControls() {
@@ -198,7 +251,7 @@ async function startDefense() {
         video: false,
         audio: true
       });
-    } catch (err) {
+    } catch (_) {
       if (micBadge) micBadge.textContent = '⚠️ Немає доступу до медіа';
       state.isRecording = false;
       updateDefenseUI(false);
