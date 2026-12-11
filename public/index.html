@@ -4,10 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#071929" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Мій Захист" />
   <title>Мій Захист — Мобільна Безпека</title>
   <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -37,51 +41,35 @@
                 </clipPath>
               </defs>
 
-              <!-- Внутрішня підкладка щита -->
               <path d="M60 8 L108 23 V63 C108 97 87 120 60 131 C33 120 12 97 12 63 V23 L60 8 Z" fill="url(#shieldFillInner)" />
-
-              <!-- Зовнішній контур щита -->
               <path d="M60 8 L108 23 V63 C108 97 87 120 60 131 C33 120 12 97 12 63 V23 L60 8 Z" stroke="url(#shieldGradMain)" stroke-width="3.6" stroke-linejoin="round" />
-
-              <!-- Внутрішня рамка щита -->
               <path d="M60 14.5 L101.5 27.5 V63 C101.5 92.5 83.5 113.5 60 124 C36.5 113.5 18.5 92.5 18.5 63 V27.5 L60 14.5 Z" stroke="url(#shieldGradMain)" stroke-width="1.5" stroke-opacity="0.85" />
 
-              <!-- Доріжки мікросхеми праворуч усередині щита -->
               <g clip-path="url(#rightShieldClip)" stroke="url(#shieldGradMain)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M75 21 V34 L82 41 H96" />
                 <circle cx="88" cy="31" r="2.2" fill="#22d3ee" />
                 <path d="M88 31 V36 L94 42" />
-
                 <path d="M77 48 H87 L93 54 H101" />
                 <circle cx="84" cy="48" r="2.1" fill="#34d399" />
-
                 <path d="M76 61 H91 L97 67" />
                 <circle cx="91" cy="61" r="2.1" fill="#22d3ee" />
-
                 <path d="M75 74 H84 L91 81 V93" />
                 <circle cx="84" cy="74" r="2.1" fill="#34d399" />
-
                 <path d="M72 87 H80 L86 93 V105" />
                 <circle cx="80" cy="87" r="2.1" fill="#22d3ee" />
-
                 <path d="M67 99 H74 L79 104 V114" />
                 <circle cx="74" cy="99" r="2" fill="#2563eb" />
               </g>
 
-              <!-- Класичний український тризуб у центрі -->
               <g stroke="url(#shieldGradMain)" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
-                <!-- Центральний зубець -->
                 <path d="M60 32 L57.2 42 V78 L60 83 L62.8 78 V42 L60 32 Z" />
                 <path d="M60 83 V98" />
-                <!-- Лівий зубець -->
                 <path d="M43 37 C41 48 41 64 42 78 C42 84 46 88 53 88 H60" />
                 <path d="M43 37 L46.5 44 V65 C46.5 71 50 74 57 74" />
                 <path d="M42 63 H52" />
-                <!-- Правий зубець -->
                 <path d="M77 37 C79 48 79 64 78 78 C78 84 74 88 67 88 H60" />
                 <path d="M77 37 L73.5 44 V65 C73.5 71 70 74 63 74" />
                 <path d="M78 63 H68" />
-                <!-- Нижня основа тризуба -->
                 <path d="M51 88 L60 99 L69 88" />
               </g>
             </svg>
@@ -230,7 +218,7 @@
         <button type="button" class="sub-tab" data-view="view-records">Папка записів</button>
       </nav>
 
-      <!-- ВКЛАДКА 1: АКТИВНИЙ ЩИТ + КАМЕРА + АУДІО -->
+      <!-- ВКЛАДКА 1: АКТИВНИЙ ЩИТ + КАМЕРА + АУДІО + ДОЗВОЛИ -->
       <div id="view-protection" class="tab-view active">
         <div class="camera-stage">
           <video id="camera-preview" autoplay muted playsinline></video>
@@ -242,6 +230,15 @@
             <span class="rec-dot"></span>
             <span id="rec-timer">00:00</span>
           </div>
+        </div>
+
+        <!-- Індикатори дозволів: Мікрофон, Камера, GPS -->
+        <div class="permissions-strip" id="permissions-strip">
+          <button type="button" id="grant-all-perms-btn" class="perm-pill" title="Надати дозволи пристрою">
+            <span id="perm-mic-badge" class="perm-item">Мікрофон: ?</span>
+            <span id="perm-cam-badge" class="perm-item">Камера: ?</span>
+            <span id="perm-gps-badge" class="perm-item">GPS: ?</span>
+          </button>
         </div>
 
         <!-- Центральна кругла кнопка АКТИВНИЙ ЗАХИСТ -->
@@ -349,10 +346,17 @@
         </div>
 
         <div class="menu-section">
-          <h3>Налаштування фіксації</h3>
+          <h3>Налаштування фіксації та дозволів</h3>
+          <button type="button" id="menu-request-perms-btn" class="menu-action-btn">
+            <span>🛡️ Перевірити дозволи (Мікрофон, Камера, GPS)</span>
+          </button>
           <label class="toggle-row">
             <span>Запис відео з основної камери</span>
             <input type="checkbox" id="opt-video-enabled" checked />
+          </label>
+          <label class="toggle-row">
+            <span>Фіксувати GPS-координати події</span>
+            <input type="checkbox" id="opt-gps-enabled" checked />
           </label>
           <label class="toggle-row">
             <span>Автозбереження у папку записів</span>
