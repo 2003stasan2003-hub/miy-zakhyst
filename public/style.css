@@ -1,7 +1,7 @@
 :root {
   --bg-top: #071929;
   --bg-bottom: #030a12;
-  --card-bg: rgba(9, 25, 43, 0.9);
+  --card-bg: rgba(9, 25, 43, 0.92);
   --card-border: rgba(56, 189, 248, 0.34);
   --cyan: #22d3ee;
   --emerald: #10b981;
@@ -53,10 +53,10 @@ body {
 }
 
 .hero-emblem {
-  width: 88px;
-  height: 100px;
+  width: 96px;
+  height: 108px;
   margin-bottom: 10px;
-  filter: drop-shadow(0 0 16px rgba(56, 189, 248, 0.3));
+  filter: drop-shadow(0 0 18px rgba(34, 211, 238, 0.35));
 }
 
 .emblem-svg {
@@ -65,18 +65,18 @@ body {
 }
 
 .welcome-title {
-  font-size: 28px;
+  font-size: 30px;
   font-weight: 700;
-  letter-spacing: 0.1px;
+  letter-spacing: 0.2px;
   line-height: 1.2;
 }
 
 .welcome-subtitle {
   margin-top: 4px;
   margin-bottom: 18px;
-  font-size: 15px;
+  font-size: 15.5px;
   font-weight: 500;
-  color: #cbd5e1;
+  color: #34d399;
 }
 
 .info-banner-card {
@@ -87,41 +87,45 @@ body {
   text-align: left;
   padding: 16px;
   border-radius: 18px;
-  background: linear-gradient(180deg, rgba(12, 34, 56, 0.92), rgba(6, 16, 29, 0.96));
+  background: linear-gradient(180deg, rgba(12, 34, 56, 0.94), rgba(6, 16, 29, 0.96));
   border: 1.5px solid rgba(56, 189, 248, 0.38);
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
   margin-bottom: 18px;
 }
 
 .banner-shield-box {
-  flex: 0 0 60px;
-  height: 70px;
+  flex: 0 0 64px;
+  height: 74px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .banner-shield-svg {
-  width: 56px;
-  height: 66px;
+  width: 60px;
+  height: 70px;
 }
 
 .banner-heading {
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 800;
   line-height: 1.2;
   text-transform: uppercase;
   margin-bottom: 7px;
 }
 
-.hl-cyan {
-  color: #22d3ee;
+.hl-white {
+  color: #f8fafc;
+}
+
+.hl-green {
+  color: #34d399;
 }
 
 .banner-desc {
   font-size: 12.5px;
   line-height: 1.35;
-  color: #e2e8f0;
+  color: #cbd5e1;
 }
 
 .platform-stack {
@@ -165,14 +169,15 @@ body {
   padding: 16px 24px;
   border-radius: 999px;
   border: none;
-  background: linear-gradient(90deg, #10b981 0%, #22d3ee 52%, #2563eb 100%);
+  background: linear-gradient(90deg, #10b981 0%, #0284c7 52%, #1d4ed8 100%);
   color: #ffffff;
   font-size: 17px;
   font-weight: 800;
-  letter-spacing: 1.1px;
+  letter-spacing: 1.2px;
   text-transform: uppercase;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   cursor: pointer;
-  box-shadow: 0 8px 28px rgba(34, 211, 238, 0.32);
+  box-shadow: 0 8px 26px rgba(16, 185, 129, 0.35);
 }
 
 /* Основний екран */
@@ -211,20 +216,20 @@ body {
 }
 
 .header-emblem-svg {
-  width: 19px;
-  height: 22px;
+  width: 21px;
+  height: 24px;
   flex-shrink: 0;
 }
 
 .brand-title {
-  font-size: 15.5px;
+  font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.2px;
 }
 
 .brand-sub {
   font-size: 11.5px;
-  color: #cbd5e1;
+  color: #34d399;
 }
 
 .sos-btn {
@@ -256,21 +261,23 @@ body {
 }
 
 .shield-btn {
-  width: 196px;
-  height: 196px;
+  width: 204px;
+  height: 204px;
   border-radius: 50%;
-  border: 3px solid rgba(16, 185, 129, 0.5);
+  border: 3px solid rgba(16, 185, 129, 0.55);
   background: radial-gradient(circle at 30% 25%, #123654, #071320 78%);
   color: #fff;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 0 28px rgba(16, 185, 129, 0.18);
 }
 
 .shield-btn.recording {
   border-color: var(--danger);
   background: radial-gradient(circle at 30% 25%, #4c0d0d, #071320 78%);
+  box-shadow: 0 0 28px rgba(239, 68, 68, 0.35);
 }
 
 .shield-inner {
@@ -282,8 +289,8 @@ body {
 }
 
 .shield-emblem-svg {
-  width: 34px;
-  height: 38px;
+  width: 44px;
+  height: 50px;
   margin-bottom: 6px;
 }
 
@@ -473,10 +480,18 @@ body {
   color: var(--cyan);
 }
 
-#qr-canvas {
+.qr-box {
   background: #ffffff;
   border-radius: 10px;
-  padding: 8px;
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qr-box img,
+.qr-box canvas {
+  display: block;
 }
 
 .qr-url-text {
