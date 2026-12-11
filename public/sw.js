@@ -1,4 +1,4 @@
-const CACHE_NAME = 'miy-zakhyst-v4';
+const CACHE_NAME = 'miy-zakhyst-v6';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
@@ -55,6 +55,7 @@ self.addEventListener('fetch', (event) => {
   if (
     request.method !== 'GET' ||
     request.url.includes('/api/') ||
+    request.url.includes('/track/') ||
     !request.url.startsWith(self.location.origin)
   ) {
     return;
