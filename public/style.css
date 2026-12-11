@@ -6,11 +6,12 @@
   --accent-teal: #2dd4bf;
   --accent-cyan: #22d3ee;
   --accent-blue: #2563eb;
-  --card-bg: rgba(11, 34, 54, 0.72);
+  --card-bg: rgba(11, 34, 54, 0.84);
   --card-border: rgba(52, 211, 153, 0.34);
   --text-main: #ffffff;
   --text-muted: #cbd5e1;
   --danger: #ef4444;
+  --warning: #f59e0b;
 }
 
 * {
@@ -31,7 +32,6 @@ body {
   overflow-x: hidden;
 }
 
-/* Адаптивна оболонка для Android, ноутбука та ПК із збереженням пропорцій */
 .app-shell {
   width: 100%;
   min-height: 100dvh;
@@ -43,9 +43,9 @@ body {
 .screen {
   display: none;
   width: 100%;
-  max-width: 440px;
+  max-width: 460px;
   min-height: 100dvh;
-  padding: env(safe-area-inset-top, 18px) 20px env(safe-area-inset-bottom, 22px);
+  padding: env(safe-area-inset-top, 14px) 16px env(safe-area-inset-bottom, 16px);
   flex-direction: column;
 }
 
@@ -60,8 +60,8 @@ body {
   }
 
   .screen {
-    min-height: 820px;
-    max-height: 92dvh;
+    min-height: 840px;
+    max-height: 94dvh;
     border-radius: 32px;
     border: 1px solid rgba(52, 211, 153, 0.22);
     background: radial-gradient(circle at 50% 10%, #0e3252 0%, #071929 55%, #030a12 100%);
@@ -70,7 +70,7 @@ body {
   }
 }
 
-/* ==================== ВІТАЛЬНИЙ ЕКРАН (1:1 ДО МАКЕТА) ==================== */
+/* ==================== ВІТАЛЬНИЙ ЕКРАН ==================== */
 .welcome-container {
   flex: 1;
   display: flex;
@@ -117,7 +117,6 @@ body {
   letter-spacing: 0.01em;
 }
 
-/* Інформаційна картка */
 .info-banner-card {
   background: linear-gradient(180deg, rgba(16, 44, 68, 0.72) 0%, rgba(9, 27, 44, 0.85) 100%);
   border: 1.5px solid rgba(52, 211, 153, 0.36);
@@ -177,7 +176,6 @@ body {
   text-align: center;
 }
 
-/* Кнопки вітального екрана */
 .welcome-actions {
   display: flex;
   flex-direction: column;
@@ -201,16 +199,6 @@ body {
   justify-content: center;
   gap: 12px;
   cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
-}
-
-.platform-btn:hover {
-  background: rgba(22, 52, 80, 0.85);
-  border-color: rgba(52, 211, 153, 0.55);
-}
-
-.platform-btn:active {
-  transform: scale(0.99);
 }
 
 .platform-icon {
@@ -234,16 +222,6 @@ body {
   text-transform: uppercase;
   cursor: pointer;
   box-shadow: 0 10px 28px rgba(16, 185, 129, 0.35), 0 6px 24px rgba(37, 99, 235, 0.38);
-  transition: transform 0.16s ease, box-shadow 0.2s ease;
-}
-
-.start-cta-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 14px 32px rgba(45, 212, 191, 0.45), 0 8px 28px rgba(37, 99, 235, 0.48);
-}
-
-.start-cta-btn:active {
-  transform: scale(0.985);
 }
 
 .install-hint-box {
@@ -265,7 +243,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 0 12px;
+  padding: 4px 0 8px;
 }
 
 .top-brand {
@@ -275,8 +253,8 @@ body {
 }
 
 .top-emblem {
-  width: 38px;
-  height: 43px;
+  width: 36px;
+  height: 41px;
   filter: drop-shadow(0 0 8px rgba(52, 211, 153, 0.35));
 }
 
@@ -291,28 +269,28 @@ body {
 }
 
 .top-title {
-  font-size: 1.12rem;
+  font-size: 1.08rem;
   font-weight: 800;
   line-height: 1.15;
 }
 
 .top-subtitle {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--accent-emerald);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .top-controls {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
 
 .icon-btn {
   position: relative;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
   border: 1px solid rgba(148, 163, 184, 0.28);
   background: rgba(15, 37, 58, 0.75);
   color: #ffffff;
@@ -322,9 +300,15 @@ body {
   cursor: pointer;
 }
 
+.icon-btn.active-voice.is-on {
+  border-color: var(--accent-emerald);
+  background: rgba(16, 185, 129, 0.25);
+  color: var(--accent-emerald);
+}
+
 .icon-btn svg {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
 }
 
 .count-pill {
@@ -348,27 +332,26 @@ body {
 .scenarios-bar {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 6px;
+  margin-bottom: 8px;
 }
 
 .scenario-chip {
-  padding: 10px 10px;
-  border-radius: 12px;
+  padding: 8px 8px;
+  border-radius: 11px;
   border: 1px solid rgba(148, 163, 184, 0.28);
   background: rgba(13, 35, 56, 0.65);
   color: #e2e8f0;
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 0.8rem;
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.18s ease;
 }
 
 .scenario-chip.active {
   border-color: var(--accent-emerald);
-  background: rgba(16, 185, 129, 0.2);
+  background: rgba(16, 185, 129, 0.22);
   color: #ffffff;
-  box-shadow: 0 0 14px rgba(52, 211, 153, 0.22);
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.22);
 }
 
 .scenario-chip.disabled {
@@ -380,21 +363,21 @@ body {
 .sub-tabs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
+  gap: 5px;
   background: rgba(6, 20, 34, 0.75);
   padding: 4px;
-  border-radius: 14px;
+  border-radius: 12px;
   border: 1px solid rgba(148, 163, 184, 0.18);
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .sub-tab {
-  padding: 8px 6px;
+  padding: 7px 5px;
   border: none;
-  border-radius: 10px;
+  border-radius: 9px;
   background: transparent;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -408,7 +391,7 @@ body {
 .tab-view {
   display: none;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   flex: 1;
 }
 
@@ -416,12 +399,18 @@ body {
   display: flex;
 }
 
-/* Камера */
+/* Верхній блок камери і щита (компактний, щоб 65%+ екрана займала підказка ШІ) */
+.live-media-header {
+  display: grid;
+  grid-template-columns: 1fr 112px;
+  gap: 10px;
+  align-items: stretch;
+}
+
 .camera-stage {
   position: relative;
-  width: 100%;
-  height: 142px;
-  border-radius: 18px;
+  height: 112px;
+  border-radius: 16px;
   overflow: hidden;
   background: #04101c;
   border: 1px solid rgba(52, 211, 153, 0.28);
@@ -441,40 +430,56 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   text-align: center;
-  padding: 12px;
+  padding: 8px;
   background: radial-gradient(circle, rgba(13, 46, 76, 0.55), rgba(3, 10, 18, 0.92));
   color: var(--text-muted);
-  font-size: 0.86rem;
+  font-size: 0.78rem;
+  font-weight: 600;
 }
 
 .camera-placeholder small {
-  font-size: 0.74rem;
+  font-size: 0.68rem;
   color: #94a3b8;
+  line-height: 1.25;
 }
 
 .rec-indicator {
   position: absolute;
-  top: 10px;
-  left: 10px;
+  top: 7px;
+  left: 7px;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
+  gap: 5px;
+  padding: 3px 8px;
   border-radius: 999px;
-  background: rgba(15, 23, 42, 0.82);
-  border: 1px solid rgba(239, 68, 68, 0.6);
-  font-size: 0.75rem;
-  font-weight: 700;
+  background: rgba(15, 23, 42, 0.86);
+  border: 1px solid rgba(239, 68, 68, 0.7);
+  font-size: 0.72rem;
+  font-weight: 800;
 }
 
 .rec-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: #ef4444;
   animation: pulseDot 1s infinite;
+}
+
+.camera-law-banner {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 4px 7px;
+  background: rgba(3, 10, 18, 0.84);
+  color: #fde68a;
+  font-size: 0.64rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
 }
 
 @keyframes pulseDot {
@@ -482,24 +487,67 @@ body {
   50% { opacity: 0.3; }
 }
 
-/* Смужка статусу дозволів */
-.permissions-strip {
+/* Компактна кнопка щита праворуч від камери */
+.shield-control-zone {
   display: flex;
+  align-items: center;
   justify-content: center;
 }
 
+.shield-btn {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  border: 2px solid rgba(52, 211, 153, 0.55);
+  background: radial-gradient(circle at 50% 35%, #123c61 0%, #071b2e 72%, #04101c 100%);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  box-shadow: 0 0 24px rgba(34, 211, 238, 0.25), inset 0 0 14px rgba(52, 211, 153, 0.16);
+  transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.shield-btn.recording {
+  border-color: #ef4444;
+  box-shadow: 0 0 28px rgba(239, 68, 68, 0.55), inset 0 0 16px rgba(239, 68, 68, 0.28);
+}
+
+.shield-btn-emblem {
+  width: 40px;
+  height: 46px;
+}
+
+.shield-btn-emblem svg {
+  width: 100%;
+  height: 100%;
+}
+
+.shield-btn-label {
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-align: center;
+  line-height: 1.15;
+  max-width: 92px;
+}
+
+/* Смужка статусу дозволів */
 .perm-pill {
   width: 100%;
   display: flex;
   justify-content: space-around;
   align-items: center;
   gap: 6px;
-  padding: 7px 10px;
-  border-radius: 12px;
+  padding: 5px 8px;
+  border-radius: 10px;
   border: 1px solid rgba(52, 211, 153, 0.25);
   background: rgba(8, 26, 43, 0.78);
   color: #cbd5e1;
-  font-size: 0.73rem;
+  font-size: 0.71rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -512,71 +560,55 @@ body {
   color: #fca5a5;
 }
 
-/* Велика кнопка щита */
-.shield-control-zone {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 2px 0;
-}
-
-.shield-btn {
-  position: relative;
-  width: 156px;
-  height: 156px;
-  border-radius: 50%;
-  border: 2px solid rgba(52, 211, 153, 0.5);
-  background: radial-gradient(circle at 50% 35%, #123c61 0%, #071b2e 72%, #04101c 100%);
-  color: #ffffff;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  cursor: pointer;
-  box-shadow: 0 0 32px rgba(34, 211, 238, 0.24), inset 0 0 18px rgba(52, 211, 153, 0.16);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.shield-btn.recording {
-  border-color: #ef4444;
-  box-shadow: 0 0 36px rgba(239, 68, 68, 0.45), inset 0 0 20px rgba(239, 68, 68, 0.22);
-}
-
-.shield-btn-emblem {
-  width: 56px;
-  height: 64px;
-}
-
-.shield-btn-emblem svg {
-  width: 100%;
-  height: 100%;
-}
-
-.shield-btn-label {
-  font-size: 0.74rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-align: center;
-  max-width: 120px;
-}
-
 .status-text {
-  font-size: 0.8rem;
+  font-size: 0.74rem;
   color: var(--text-muted);
   text-align: center;
 }
 
-/* Картка ШІ */
+/* ==================== ГОЛОВНИЙ БЛОК «СВІТЛОФОР ЗАКОННОСТІ» + ВЕЛИКІ СУБТИТРИ ==================== */
 .ai-live-card {
+  flex: 1;
   background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  border-radius: 18px;
-  padding: 13px;
+  border: 2px solid var(--card-border);
+  border-radius: 20px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
+  transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+}
+
+/* ЧЕРВОНИЙ СИГНАЛ: Порушення, блеф або небезпека для користувача */
+.ai-live-card.status-danger {
+  border-color: #ef4444;
+  background: linear-gradient(180deg, rgba(127, 29, 29, 0.72) 0%, rgba(35, 10, 16, 0.92) 100%);
+  box-shadow: 0 0 28px rgba(239, 68, 68, 0.42);
+}
+
+.ai-live-card.status-danger .ai-badge {
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.35);
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+
+/* ЖОВТИЙ СИГНАЛ: Увага / Перевірка підстав */
+.ai-live-card.status-warning {
+  border-color: #f59e0b;
+  background: linear-gradient(180deg, rgba(120, 53, 15, 0.58) 0%, rgba(16, 28, 44, 0.92) 100%);
+  box-shadow: 0 0 22px rgba(245, 158, 11, 0.28);
+}
+
+.ai-live-card.status-warning .ai-badge {
+  color: #fde68a;
+}
+
+/* ЗЕЛЕНИЙ СИГНАЛ: Законно */
+.ai-live-card.status-safe {
+  border-color: #10b981;
+  background: linear-gradient(180deg, rgba(6, 78, 59, 0.58) 0%, rgba(9, 29, 44, 0.92) 100%);
+  box-shadow: 0 0 22px rgba(16, 185, 129, 0.28);
 }
 
 .ai-live-header {
@@ -586,31 +618,117 @@ body {
 }
 
 .ai-badge {
-  font-size: 0.72rem;
+  font-size: 0.76rem;
   font-weight: 800;
   color: var(--accent-emerald);
   letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .ai-chunk-status {
   font-size: 0.72rem;
-  color: #94a3b8;
+  color: #cbd5e1;
 }
 
 .ai-transcript-box {
-  font-size: 0.8rem;
+  font-size: 0.84rem;
   color: #bae6fd;
-  background: rgba(4, 16, 28, 0.65);
-  padding: 8px 10px;
+  background: rgba(4, 16, 28, 0.68);
+  padding: 7px 10px;
   border-radius: 10px;
   border-left: 3px solid var(--accent-cyan);
 }
 
-.ai-advice-box {
-  font-size: 0.86rem;
-  line-height: 1.45;
+.ai-big-output {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ai-row-block {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ai-row-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+  text-transform: uppercase;
+}
+
+.ai-verdict-text {
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.25;
   color: #ffffff;
-  white-space: pre-line;
+}
+
+.ai-action-text {
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #fde047;
+}
+
+.script-highlight {
+  background: rgba(4, 16, 28, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  padding: 10px 12px;
+}
+
+.script-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.speak-mini-btn {
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.18);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ai-script-text {
+  font-size: 1.18rem;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #ffffff;
+}
+
+/* Швидкі кнопки-рятівники в один дотик */
+.quick-presets-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.preset-btn {
+  padding: 10px 9px;
+  border-radius: 12px;
+  border: 1px solid rgba(34, 211, 238, 0.34);
+  background: rgba(11, 36, 58, 0.85);
+  color: #f1f5f9;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.preset-btn:active {
+  background: rgba(34, 211, 238, 0.25);
+  border-color: var(--accent-emerald);
 }
 
 /* Журнал та Папка записів */
@@ -658,7 +776,7 @@ body {
   flex-direction: column;
   gap: 10px;
   overflow-y: auto;
-  max-height: 460px;
+  max-height: 520px;
 }
 
 .empty-note {
@@ -678,6 +796,11 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.record-item.log-danger {
+  border-color: #ef4444;
+  background: rgba(127, 29, 29, 0.35);
 }
 
 .record-item-top {
@@ -744,7 +867,7 @@ body {
 
 .menu-drawer {
   width: 100%;
-  max-width: 440px;
+  max-width: 460px;
   background: linear-gradient(180deg, #0b2742 0%, #051320 100%);
   padding: 20px;
   display: flex;
