@@ -633,10 +633,11 @@ body {
   background: var(--card-bg);
   border: 2px solid var(--card-border);
   border-radius: 20px;
-  padding: 14px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 12px;
   transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
 }
 
@@ -676,7 +677,7 @@ body {
 }
 
 .ai-badge {
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 800;
   color: var(--accent-emerald);
   letter-spacing: 0.04em;
@@ -684,33 +685,35 @@ body {
 }
 
 .ai-chunk-status {
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   color: #cbd5e1;
 }
 
 .ai-transcript-box {
-  font-size: 0.84rem;
+  font-size: 0.92rem;
   color: #bae6fd;
   background: rgba(4, 16, 28, 0.68);
-  padding: 7px 10px;
-  border-radius: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
   border-left: 3px solid var(--accent-cyan);
 }
 
 .ai-big-output {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  justify-content: space-around;
+  gap: 12px;
 }
 
 .ai-row-block {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 
 .ai-row-tag {
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   color: #94a3b8;
@@ -718,74 +721,49 @@ body {
 }
 
 .ai-verdict-text {
-  font-size: 1.15rem;
+  font-size: 1.28rem;
   font-weight: 800;
   line-height: 1.25;
   color: #ffffff;
 }
 
 .ai-action-text {
-  font-size: 1.12rem;
+  font-size: 1.24rem;
   font-weight: 700;
   line-height: 1.3;
   color: #fde047;
 }
 
 .script-highlight {
-  background: rgba(4, 16, 28, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(4, 16, 28, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 14px;
-  padding: 10px 12px;
+  padding: 12px 14px;
 }
 
 .script-header-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 4px;
+  margin-bottom: 6px;
 }
 
 .speak-mini-btn {
-  padding: 3px 8px;
+  padding: 4px 10px;
   border-radius: 8px;
   border: 1px solid rgba(52, 211, 153, 0.45);
   background: rgba(16, 185, 129, 0.18);
   color: #ffffff;
-  font-size: 0.7rem;
+  font-size: 0.74rem;
   font-weight: 700;
   cursor: pointer;
 }
 
 .ai-script-text {
-  font-size: 1.18rem;
+  font-size: 1.3rem;
   font-weight: 800;
   line-height: 1.35;
   color: #ffffff;
-}
-
-/* Швидкі кнопки-рятівники в один дотик */
-.quick-presets-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 7px;
-}
-
-.preset-btn {
-  padding: 10px 9px;
-  border-radius: 12px;
-  border: 1px solid rgba(34, 211, 238, 0.34);
-  background: rgba(11, 36, 58, 0.85);
-  color: #f1f5f9;
-  font-size: 0.76rem;
-  font-weight: 700;
-  line-height: 1.25;
-  text-align: left;
-  cursor: pointer;
-}
-
-.preset-btn:active {
-  background: rgba(34, 211, 238, 0.25);
-  border-color: var(--accent-emerald);
 }
 
 /* Журнал та Папка записів */
