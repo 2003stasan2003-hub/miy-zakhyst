@@ -1,136 +1,211 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Мій Захист</title>
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Мій Захист — Мобільна Безпека</title>
+  <style>
+    :root {
+      --bg-dark: #07121e;
+      --bg-card: #0c1d2e;
+      --border-glow: rgba(45, 212, 191, 0.35);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-green: #22d38a;
+      --accent-blue: #2563eb;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: radial-gradient(circle at 50% 15%, #103547 0%, var(--bg-dark) 65%);
+      color: var(--text-main);
+      padding: 16px;
+    }
+
+    .screen {
+      width: 100%;
+      max-width: 410px;
+      border-radius: 28px;
+      padding: 28px 20px;
+      background: linear-gradient(180deg, rgba(16, 48, 66, 0.55) 0%, rgba(7, 18, 30, 0.95) 55%);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .hero-emblem {
+      width: 96px;
+      height: 108px;
+      filter: drop-shadow(0 0 18px rgba(34, 211, 138, 0.45));
+    }
+
+    .title-group {
+      text-align: center;
+    }
+
+    .title-group h1 {
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+    }
+
+    .title-group p {
+      margin-top: 4px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--accent-green);
+    }
+
+    .info-card {
+      width: 100%;
+      background: rgba(11, 27, 42, 0.88);
+      border: 1px solid var(--border-glow);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: inset 0 0 24px rgba(34, 211, 138, 0.08);
+    }
+
+    .info-top {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .card-shield {
+      width: 68px;
+      height: 78px;
+      flex-shrink: 0;
+    }
+
+    .card-headline {
+      font-size: 16px;
+      line-height: 1.25;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .card-headline span {
+      color: var(--accent-green);
+    }
+
+    .info-desc {
+      margin-top: 14px;
+      text-align: center;
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+
+    .store-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 14px 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(15, 31, 48, 0.85);
+      color: var(--text-main);
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+
+    .store-btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--accent-green);
+    }
+
+    .cta-btn {
+      margin-top: 6px;
+      width: 100%;
+      padding: 16px 20px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(90deg, var(--accent-green) 0%, #16a394 48%, var(--accent-blue) 100%);
+      color: #ffffff;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 0 26px rgba(34, 211, 138, 0.35);
+      transition: transform 0.15s ease, filter 0.2s ease;
+    }
+
+    .cta-btn:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.06);
+    }
+  </style>
 </head>
 <body>
+  <main class="screen">
+    <!-- Щит із гербом та елементами -->
+    <svg class="hero-emblem" viewBox="0 0 120 136" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="shieldGrad" x1="15" y1="10" x2="105" y2="126" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#38bdf8" />
+          <stop offset="50%" stop-color="#22d38a" />
+          <stop offset="100%" stop-color="#0ea5e9" />
+        </linearGradient>
+      </defs>
+      <path d="M60 8L104 24V64C104 95 84 117 60 128C36 117 16 95 16 64V24L60 8Z"
+            fill="#091b2b" stroke="url(#shieldGrad)" stroke-width="5" />
+      <!-- Тризуб / герб -->
+      <path d="M60 32V98M42 40V68C42 78 50 84 60 84C70 84 78 78 78 68V40M34 48L42 56M86 48L78 56M48 98H72"
+            stroke="url(#shieldGrad)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" />
+      <!-- Декоративні лінії / доріжки -->
+      <path d="M74 30H88L94 36M78 44H92M76 58H86L91 63"
+            stroke="#22d38a" stroke-width="2" stroke-linecap="round" />
+      <circle cx="94" cy="36" r="2.5" fill="#22d38a" />
+      <circle cx="92" cy="44" r="2.5" fill="#38bdf8" />
+      <circle cx="91" cy="63" r="2.5" fill="#22d38a" />
+    </svg>
 
-  <!-- ВІТАЛЬНА СТОРІНКА -->
-  <div id="welcome-screen" class="screen">
-    <div class="welcome-container">
-      <div class="hero-emblem" aria-hidden="true">
-        <svg viewBox="0 0 96 108" class="emblem-svg">
-          <defs>
-            <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#22d3ee"/>
-              <stop offset="55%" stop-color="#10b981"/>
-              <stop offset="100%" stop-color="#2563eb"/>
-            </linearGradient>
-          </defs>
-          <path d="M48 6 L86 20 V52 C86 77 69 94 48 102 C27 94 10 77 10 52 V20 Z" fill="#071928" stroke="url(#shieldGrad)" stroke-width="4"/>
-          <path d="M48 26 V72 M35 36 V54 C35 61 40 65 48 65 C56 65 61 61 61 54 V36 M35 44 L29 38 M61 44 L67 38" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-        </svg>
-      </div>
-
-      <h1 class="welcome-title">Мій Захист</h1>
-      <p class="welcome-subtitle">Мобільна Безпека</p>
-
-      <div class="info-banner-card">
-        <div class="banner-shield-box" aria-hidden="true">
-          <svg viewBox="0 0 64 74" class="banner-shield-svg">
-            <path d="M32 4 L58 14 V36 C58 53 46 65 32 70 C18 65 6 53 6 36 V14 Z" fill="#0b1d2e" stroke="#e2e8f0" stroke-width="3.5"/>
-            <path d="M32 18 V49 M23 25 V37 C23 42 27 45 32 45 C37 45 41 42 41 37 V25" stroke="#e2e8f0" stroke-width="3.2" stroke-linecap="round" fill="none"/>
-          </svg>
-        </div>
-        <div class="banner-copy">
-          <div class="banner-heading">ЦИФРОВИЙ ЗАХИСТ І ВЗАЄМОДІЯ З ПОЛІЦІЄЮ</div>
-          <p class="banner-desc">Натисніть, щоб почати активний захист та отримати правову допомогу ШІ.</p>
-        </div>
-      </div>
-
-      <div class="platform-stack">
-        <button type="button" id="btn-pwa" class="platform-pill active">
-          <span class="pill-icon">🤖</span>
-          <span>ВСТАНОВИТИ ДЛЯ ANDROID</span>
-        </button>
-        <button type="button" id="btn-web" class="platform-pill">
-          <span class="pill-icon"></span>
-          <span>ВЕБ-ПЕРЕГЛЯД ДЛЯ IPHONE</span>
-        </button>
-      </div>
-
-      <button type="button" id="btn-start" class="primary-start-btn">ПОЧАТИ</button>
+    <div class="title-group">
+      <h1>Мій Захист</h1>
+      <p>Мобільна Безпека</p>
     </div>
-  </div>
 
-  <!-- ОСНОВНИЙ ЕКРАН -->
-  <div id="app-screen" class="screen hidden">
-    <header class="top-bar">
-      <button type="button" id="open-menu" class="icon-btn" aria-label="Меню">☰</button>
-      <div class="brand-box">
-        <div class="brand-title">МІЙ ЗАХИСТ</div>
-        <div class="brand-sub">Активний режим</div>
-      </div>
-      <button type="button" id="sos-btn" class="sos-btn">SOS</button>
-    </header>
-
-    <main id="view-shield" class="view-section active">
-      <div class="shield-section">
-        <button type="button" id="shield-btn" class="shield-btn">
-          <div class="shield-inner">
-            <div class="shield-icon">🛡️</div>
-            <div id="shield-title" class="shield-title">АКТИВНИЙ ЗАХИСТ</div>
-            <div id="shield-sub" class="shield-sub">Натисніть для відеофіксації та ШІ</div>
-          </div>
-        </button>
-      </div>
-
-      <div class="active-defense-box">
-        <div class="record-header">
-          <span id="mic-live-badge">⚠️ Перевірте дозволи мікрофона/камери</span>
-          <span id="scenario-active-label">Зупинка на вулиці</span>
-        </div>
-        <div class="video-wrapper">
-          <video id="camera-preview" autoplay muted playsinline></video>
-        </div>
-        <div class="ai-advisor-card">
-          <div class="ai-header">⚖️ ШІ-порадник водія</div>
-          <div id="ai-advice-text" class="ai-advice-text">Натисніть «АКТИВНИЙ ЗАХИСТ», щоб розпочати фіксацію та аналіз.</div>
+    <section class="info-card">
+      <div class="info-top">
+        <svg class="card-shield" viewBox="0 0 120 136" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M60 10L102 25V64C102 93 83 114 60 125C37 114 18 93 18 64V25L60 10Z"
+                stroke="#ffffff" stroke-width="6" />
+          <path d="M60 34V96M43 42V68C43 77 50 83 60 83C70 83 77 77 77 68V42M49 96H71"
+                stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <div class="card-headline">
+          ЦИФРОВИЙ ЗАХИСТ І<br />
+          <span>ВЗАЄМОДІЯ З ПОЛІЦІЄЮ</span>
         </div>
       </div>
-
-      <div class="scenarios-grid">
-        <button type="button" class="scenario-card active" data-scenario="street">Зупинка на вулиці</button>
-        <button type="button" class="scenario-card" data-scenario="auto">Зупинка авто</button>
-        <button type="button" class="scenario-card disabled" data-scenario="customs">Митниця</button>
-        <button type="button" class="scenario-card disabled" data-scenario="emergency">Аварійні служби</button>
-      </div>
-    </main>
-
-    <section id="view-logs" class="view-section">
-      <h2>Журнал подій та порад</h2>
-      <div id="logs-list" class="logs-list">Записів ще немає.</div>
+      <p class="info-desc">
+        Натисніть, щоб почати активний захист та отримати правову допомогу ШІ.
+      </p>
     </section>
 
-    <nav class="bottom-nav">
-      <button type="button" class="nav-btn active" data-target="view-shield">🛡️<span>Захист</span></button>
-      <button type="button" class="nav-btn" data-target="view-logs">📋<span>Журнал</span></button>
-      <button type="button" id="nav-open-menu" class="nav-btn">⚙️<span>Меню</span></button>
-    </nav>
-  </div>
-
-  <!-- МЕНЮ ДОДАТКА -->
-  <div id="menu-overlay" class="hidden">
-    <div class="menu-content">
-      <div class="menu-top">
-        <h2>Меню та QR-код</h2>
-        <button type="button" id="close-menu" class="icon-btn" aria-label="Закрити">✕</button>
-      </div>
-
-      <div class="qr-card">
-        <div class="qr-title">Відкрити на смартфоні</div>
-        <canvas id="qr-canvas" width="180" height="180" aria-label="QR-код застосунку"></canvas>
-        <div id="qr-url-text" class="qr-url-text"></div>
-      </div>
-
-      <button type="button" id="btn-show-welcome" class="menu-item">Показати вітальний екран</button>
-      <button type="button" id="btn-update-app" class="menu-item warn">Оновити / Скинути кеш</button>
-    </div>
-  </div>
-
-  <script src="app.js"></script>
+    <button class="store-btn" type="button">ВСТАНОВИТИ ДЛЯ ANDROID</button>
+    <button class="store-btn" type="button">ВЕБ-ПЕРЕГЛЯД ДЛЯ IPHONE</button>
+    <button class="cta-btn" type="button">ПОЧАТИ</button>
+  </main>
 </body>
 </html>
