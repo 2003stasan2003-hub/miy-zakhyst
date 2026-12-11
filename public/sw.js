@@ -1,11 +1,13 @@
-const CACHE_NAME = 'miy-zakhyst-v2';
+const CACHE_NAME = 'miy-zakhyst-v3';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
   '/style.css',
   '/app.js',
   '/manifest.json',
-  '/icon.svg'
+  '/icon.svg',
+  '/icon-192.png',
+  '/icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
