@@ -1,213 +1,59 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#09131e" />
-  <title>Мій захист — Мобільна Безпека</title>
-  <link rel="manifest" href="/manifest.json" />
-  <link rel="icon" type="image/png" href="/icon.png" />
-  <link rel="apple-touch-icon" href="/icon.png" />
-  <link rel="stylesheet" href="/style.css" />
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мій Захист</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- Банер встановлення PWA -->
-  <div id="install-banner" style="display:none;background:linear-gradient(90deg,#065f46,#0f766e);padding:10px 14px;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid rgba(255,255,255,0.15);">
-    <span style="font-size:0.88em;font-weight:600;color:#fff;">📲 Встановити «Мій захист» на екран</span>
-    <button id="install-btn" style="background:#10b981;color:#042f2e;border:none;padding:6px 14px;border-radius:8px;font-weight:700;cursor:pointer;">Установити</button>
-  </div>
 
-  <!-- Модальне вікно первинного налаштування всіх дозволів -->
-  <div id="permissions-modal" style="display:none;position:fixed;inset:0;background:rgba(5,10,18,0.92);z-index:9999;align-items:center;justify-content:center;padding:18px;">
-    <div style="background:#0f1c2e;border:1px solid #1e3a5f;border-radius:18px;max-width:400px;width:100%;padding:22px;box-shadow:0 20px 40px rgba(0,0,0,0.6);">
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
-        <img src="/icon.png" alt="Мій захист" style="width:44px;height:44px;border-radius:10px;" />
-        <div>
-          <h2 style="margin:0;font-size:1.15em;color:#fff;">Налаштування захисту</h2>
-          <div style="font-size:0.82em;color:#34d399;">Обов'язкові системні дозволи</div>
+    <!-- ВІТАЛЬНА СТОРІНКА -->
+    <div id="welcome-screen" class="screen">
+        <div class="welcome-container">
+            <div class="logo">🛡️</div>
+            <h1>Мій Захист</h1>
+            <p class="mission">Ваш персональний цифровий адвокат. Фіксація дій поліції, захист прав, юридичний супровід у реальному часі.</p>
+            
+            <div class="permissions-info">
+                <h3>Необхідні дозволи для вашої безпеки:</h3>
+                <ul>
+                    <li><strong>Камера:</strong> безперервна відеофіксація подій</li>
+                    <li><strong>Мікрофон:</strong> запис розмови та робота ШІ-суфлера</li>
+                    <li><strong>Геолокація:</strong> автоматична відправка SOS</li>
+                </ul>
+            </div>
+
+            <div class="platform-selector">
+                <span>Виберіть режим:</span>
+                <button id="btn-pwa" class="opt-btn active">Встановити додаток (Android)</button>
+                <button id="btn-web" class="opt-btn">Браузер (iOS)</button>
+            </div>
+
+            <button id="btn-start" class="start-btn">СТАРТ</button>
         </div>
-      </div>
-      <p style="font-size:0.9em;color:#cbd5e1;line-height:1.45;margin-bottom:14px;">
-        Щоб відеофіксація, ШІ-адвокат та кнопка SOS працювали миттєво в критичній ситуації, надайте додатку доступ до всіх модулів:
-      </p>
-      <div style="background:rgba(255,255,255,0.04);border-radius:12px;padding:12px;margin-bottom:16px;font-size:0.88em;display:flex;flex-direction:column;gap:10px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span>📷 Камера (відеофіксація)</span>
-          <span id="perm-cam-status" style="color:#fbbf24;font-weight:600;">Очікує</span>
+    </div>
+
+    <!-- МЕНЮ ДОДАТКА -->
+    <div id="menu-overlay" class="hidden">
+        <div class="menu-content">
+            <button id="close-menu" class="icon-btn">✕</button>
+            <h2>Налаштування</h2>
+            <button id="btn-update-app" class="menu-item warn">Оновити/Скинути кеш</button>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span>🎙️ Мікрофон (ШІ-адвокат)</span>
-          <span id="perm-mic-status" style="color:#fbbf24;font-weight:600;">Очікує</span>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <span>📍 Геолокація (координати SOS)</span>
-          <span id="perm-geo-status" style="color:#fbbf24;font-weight:600;">Очікує</span>
-        </div>
-      </div>
-      <button id="grant-all-perms-btn" style="width:100%;background:linear-gradient(135deg,#059669,#0284c7);color:#fff;border:none;padding:13px;border-radius:12px;font-size:1em;font-weight:700;cursor:pointer;margin-bottom:8px;">
-        ✅ Надати всі дозволи зараз
-      </button>
-      <button id="close-perms-modal-btn" style="width:100%;background:transparent;color:#94a3b8;border:none;padding:8px;font-size:0.85em;cursor:pointer;">
-        Налаштувати пізніше
-      </button>
-    </div>
-  </div>
-
-  <!-- Верхня панель -->
-  <header class="top-bar">
-    <button id="menu-btn" class="icon-btn" aria-label="Меню">☰</button>
-    <div class="brand-box">
-      <img src="/icon.png" alt="Логотип" class="brand-logo" />
-      <div>
-        <div class="brand-title">МІЙ ЗАХИСТ</div>
-        <div class="brand-sub">Мобільна Безпека</div>
-      </div>
-    </div>
-    <button id="sos-kids-btn" class="sos-kids-btn">SOS KIDS</button>
-  </header>
-
-  <!-- ГОЛОВНИЙ ЕКРАН -->
-  <main id="view-home" class="view-section active">
-    <section class="shield-section">
-      <button id="shield-btn" class="shield-btn">
-        <div class="shield-inner">
-          <svg viewBox="0 0 24 24" class="shield-icon" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
-          </svg>
-          <span id="shield-title" class="shield-title">АКТИВНИЙ ЗАХИСТ</span>
-          <span id="shield-sub" class="shield-sub">Натисніть для відеофіксації та ШІ</span>
-        </div>
-      </button>
-      <p class="wake-hint">Або скажіть вголос: «Мій захист»</p>
-    </section>
-
-    <!-- Блок активного запису та ШІ-адвоката -->
-    <section id="active-defense-box" class="active-defense-box">
-      <div class="record-header">
-        <span class="rec-badge">● ЗАПИС + AES-256</span>
-        <span id="record-timer" class="rec-timer">00:00</span>
-        <button id="sos-gps-btn" class="sos-gps-btn">📍 SOS + GPS</button>
-      </div>
-
-      <div class="video-wrapper">
-        <video id="camera-preview" autoplay muted playsinline></video>
-      </div>
-
-      <div class="ai-advisor-card">
-        <div class="ai-header" style="display:flex;justify-content:space-between;align-items:center;">
-          <span>⚖️ Порада ШІ-Адвоката:</span>
-          <span id="mic-live-badge" style="font-size:0.78em;color:#34d399;">🎙️ Слухаю...</span>
-        </div>
-        <div id="ai-advice-text" class="ai-advice-text">
-          Зберігайте спокій, ведіть фіксацію та посилайтеся на ст. 63 Конституції України.
-        </div>
-      </div>
-    </section>
-
-    <!-- Сценарії захисту -->
-    <section class="scenarios-section">
-      <h3 class="section-label">СЦЕНАРІЇ ЗАХИСТУ</h3>
-      <div class="scenarios-grid">
-        <button class="scenario-card active" data-scenario="street">
-          <span class="sc-icon">🚶</span>
-          <span>Перевірка на вулиці</span>
-        </button>
-        <button class="scenario-card" data-scenario="auto">
-          <span class="sc-icon">🚗</span>
-          <span>Зупинка авто</span>
-        </button>
-        <button class="scenario-card" data-scenario="border">
-          <span class="sc-icon">🛂</span>
-          <span>Перетин кордону</span>
-        </button>
-        <button class="scenario-card" data-scenario="customs">
-          <span class="sc-icon">🧳</span>
-          <span>Митний контроль</span>
-        </button>
-        <button class="scenario-card" data-scenario="property">
-          <span class="sc-icon">🏠</span>
-          <span>Майнові спори</span>
-        </button>
-        <button class="scenario-card" data-scenario="utility">
-          <span class="sc-icon">⚡</span>
-          <span>Аварійні / ЖКГ</span>
-        </button>
-      </div>
-    </section>
-  </main>
-
-  <!-- АРХІВ -->
-  <section id="view-archive" class="view-section">
-    <div class="view-header">
-      <button class="back-btn" data-view="home">←</button>
-      <h2>ЗАШИФРОВАНИЙ АРХІВ</h2>
-    </div>
-    <p style="font-size:0.85em;opacity:0.75;margin-bottom:14px;">Усі записи шифруються локально (AES-256-GCM) і зберігаються лише на вашому пристрої.</p>
-    <div id="archive-list"></div>
-  </section>
-
-  <!-- QR-КОД -->
-  <section id="view-qr" class="view-section">
-    <div class="view-header">
-      <button class="back-btn" data-view="home">←</button>
-      <h2>ПОДІЛИТИСЯ ДОДАТКОМ</h2>
-    </div>
-    <div style="text-align:center;padding:20px;background:rgba(255,255,255,0.04);border-radius:16px;">
-      <p style="margin-bottom:14px;font-size:0.92em;">Відскануйте камеру іншого смартфона для миттєвого встановлення «Мій захист»:</p>
-      <div id="qr-code-container"></div>
-    </div>
-  </section>
-
-  <!-- НАЛАШТУВАННЯ ТА МЕНЮ -->
-  <section id="view-settings" class="view-section">
-    <div class="view-header">
-      <button class="back-btn" data-view="home">←</button>
-      <h2>НАЛАШТУВАННЯ</h2>
     </div>
 
-    <div class="settings-card" style="background:rgba(255,255,255,0.04);padding:14px;border-radius:14px;margin-bottom:12px;">
-      <label style="display:block;font-size:0.88em;margin-bottom:6px;color:#94a3b8;">Екстрений контакт (для передачі GPS)</label>
-      <input id="emergency-phone" type="tel" placeholder="+380 XX XXX XX XX" style="width:100%;padding:10px;border-radius:10px;border:1px solid #1e3a5f;background:#09131e;color:#fff;font-size:1em;" />
+    <!-- ОСНОВНИЙ ЕКРАН (прихований до старту) -->
+    <div id="app-screen" class="screen hidden">
+        <header>
+            <span>Мій Захист</span>
+            <button id="open-menu" class="icon-btn">⚙️</button>
+        </header>
+        <main>
+            <!-- Робочий інтерфейс -->
+        </main>
     </div>
 
-    <div class="settings-card" style="background:rgba(255,255,255,0.04);padding:14px;border-radius:14px;margin-bottom:12px;">
-      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
-        <input id="wake-word-toggle" type="checkbox" checked style="width:18px;height:18px;" />
-        <span>Голосова активація фразою «Мій захист»</span>
-      </label>
-    </div>
-
-    <!-- Блок керування дозволами, кешем та скиданням даних -->
-    <div class="settings-card" style="background:rgba(255,255,255,0.04);padding:14px;border-radius:14px;margin-bottom:12px;display:flex;flex-direction:column;gap:10px;">
-      <div style="font-size:0.88em;color:#94a3b8;font-weight:600;">Система, дозволи та пам'ять</div>
-
-      <button id="open-perms-btn" style="width:100%;padding:12px;border-radius:10px;border:1px solid #0284c7;background:rgba(2,132,199,0.18);color:#38bdf8;font-weight:600;text-align:left;cursor:pointer;">
-        🔐 Перевірити та надати всі дозволи (Камера, Мікрофон, GPS)
-      </button>
-
-      <button id="refresh-cache-btn" style="width:100%;padding:12px;border-radius:10px;border:1px solid #10b981;background:rgba(16,185,129,0.18);color:#34d399;font-weight:600;text-align:left;cursor:pointer;">
-        🔄 Оновити кеш додатка (завантажити нову версію)
-      </button>
-
-      <button id="reset-all-data-btn" style="width:100%;padding:12px;border-radius:10px;border:1px solid #ef4444;background:rgba(239,68,68,0.18);color:#f87171;font-weight:600;text-align:left;cursor:pointer;">
-        🗑️ Скинути всі дані, кеш та архів додатка
-      </button>
-    </div>
-  </section>
-
-  <!-- Нижня навігація -->
-  <nav class="bottom-nav">
-    <button class="nav-btn active" data-view="home">🏠<span>Головна</span></button>
-    <button class="nav-btn" data-view="archive">📁<span>Архів</span></button>
-    <button class="nav-btn" data-view="qr">📲<span>QR-код</span></button>
-    <button class="nav-btn" data-view="settings">⚙️<span>Меню</span></button>
-  </nav>
-
-  <script src="/app.js"></script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
-    }
-  </script>
+    <script src="app.js"></script>
 </body>
 </html>
