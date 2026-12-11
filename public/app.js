@@ -42,7 +42,14 @@ function showWelcomeScreen() {
 function showAppScreen() {
   document.getElementById('welcome-screen')?.classList.add('hidden');
   document.getElementById('app-screen')?.classList.remove('hidden');
+  syncScenarioLabel();
   renderMenuQrCode();
+}
+
+function syncScenarioLabel() {
+  const activeName = SCENARIOS[state.scenario] || SCENARIOS.street;
+  const label = document.getElementById('scenario-active-label');
+  if (label) label.textContent = activeName;
 }
 
 function initWelcomeScreen() {
@@ -216,8 +223,11 @@ function initDefenseControls() {
         document.querySelectorAll('.scenario-card').forEach((c) => c.classList.remove('active'));
         card.classList.add('active');
         state.scenario = key;
-        const label = document.getElementById('scenario-active-label');
-        if (label) label.textContent = SCENARIOS[key];
+        syncScenarioLabel();
+        const adviceEl = document.getElementById('ai-advice-text');
+        if (adviceEl && !state.isRecording) {
+          adviceEl.textContent = `Обрано сценарій: «${SCENARIOS[key]}». Натисніть «АКТИВНИЙ ЗАХИСТ», щоб розпочати фіксацію та аналіз.`;
+        }
       });
     }
   });
