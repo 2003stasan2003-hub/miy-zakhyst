@@ -208,6 +208,274 @@ app.get('/sw.js', (req, res) => {
 
 app.use(express.static(path.join(__dirname, 'public')));
 
+// ==================== ЖИВИЙ GPS-ТРЕКІНГ ТА SOS-МАЯЧОК ====================
+const trackingSessions = new Map();
+
+function sanitizeTrackId(rawId) {
+  return String(rawId || '')
+    .replace(/[^a-zA-Z0-9_-]/g, '')
+    .slice(0, 32);
+}
+
+app.post('/api/track/update', (req, res) => {
+  try {
+    const {
+      trackId,
+      lat,
+      lon,
+      accuracy,
+      speedKmh,
+      sosActive,
+      scenarioLabel,
+      lastEvent
+    } = req.body || {};
+
+    const cleanId = sanitizeTrackId(trackId);
+    if (!cleanId) {
+      return res.status(400).json({ error: 'Невірний ідентифікатор маячка' });
+    }
+
+    const nowIso = new Date().toISOString();
+    const existing = trackingSessions.get(cleanId) || {
+      trackId: cleanId,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      sosActive: false,
+      scenarioLabel: 'Зупинка на вулиці',
+      lastPoint: null,
+      trail: [],
+      events: []
+    };
+
+    existing.updatedAt = nowIso;
+    if (typeof sosActive === 'boolean') existing.sosActive = sosActive;
+    if (scenarioLabel) existing.scenarioLabel = String(scenarioLabel).slice(0, 64);
+
+    if (typeof lat === 'number' && typeof lon === 'number' && !Number.isNaN(lat) && !Number.isNaN(lon)) {
+      const point = {
+        lat: Number(lat.toFixed(6)),
+        lon: Number(lon.toFixed(6)),
+        accuracy: typeof accuracy === 'number' ? Math.round(accuracy) : null,
+        speedKmh: typeof speedKmh === 'number' ? Math.round(speedKmh) : 0,
+        time: nowIso
+      };
+      existing.lastPoint = point;
+
+      const prev = existing.trail[existing.trail.length - 1];
+      const movedEnough =
+        !prev || Math.hypot(point.lat - prev.lat, point.lon - prev.lon) > 0.00005;
+      if (movedEnough) {
+        existing.trail.push(point);
+        if (existing.trail.length > 150) {
+          existing.trail = existing.trail.slice(-150);
+        }
+      }
+    }
+
+    if (lastEvent && String(lastEvent).trim()) {
+      existing.events.unshift({
+        time: nowIso,
+        text: String(lastEvent).trim().slice(0, 220)
+      });
+      if (existing.events.length > 25) {
+        existing.events = existing.events.slice(0, 25);
+      }
+    }
+
+    trackingSessions.set(cleanId, existing);
+
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    for (const [k, val] of trackingSessions.entries()) {
+      if (new Date(val.updatedAt).getTime() < cutoff) {
+        trackingSessions.delete(k);
+      }
+    }
+
+    res.json({ ok: true, updatedAt: existing.updatedAt });
+  } catch (err) {
+    res.status(500).json({ error: 'Помилка оновлення маячка' });
+  }
+});
+
+app.get('/api/track/:id', (req, res) => {
+  const cleanId = sanitizeTrackId(req.params.id);
+  const session = trackingSessions.get(cleanId);
+  if (!session) {
+    return res.status(404).json({ error: 'Сесію спостереження не знайдено або вона ще не передала координати' });
+  }
+  res.json(session);
+});
+
+app.get('/track/:id', (req, res) => {
+  const cleanId = sanitizeTrackId(req.params.id);
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(`<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Мій Захист — Живий GPS-маячок</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #071929;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+    }
+    .header {
+      padding: 14px 16px;
+      background: #0b2742;
+      border-bottom: 1px solid rgba(52, 211, 153, 0.35);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .title { font-size: 1.05rem; font-weight: 800; }
+    .badge {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      background: rgba(16, 185, 129, 0.22);
+      color: #34d399;
+      border: 1px solid #34d399;
+    }
+    .badge.sos {
+      background: rgba(239, 68, 68, 0.28);
+      color: #fecaca;
+      border-color: #ef4444;
+    }
+    #map { flex: 1; min-height: 54dvh; width: 100%; }
+    .info-panel {
+      padding: 14px 16px;
+      background: #061422;
+      border-top: 1px solid rgba(148, 163, 184, 0.22);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .row { font-size: 0.9rem; color: #e2e8f0; }
+    .row strong { color: #34d399; }
+    .nav-link {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #10b981, #2563eb);
+      color: #ffffff;
+      font-weight: 800;
+      text-align: center;
+      text-decoration: none;
+    }
+    .events-box {
+      max-height: 140px;
+      overflow-y: auto;
+      background: rgba(11, 34, 54, 0.75);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+    }
+    .ev-item { padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="title">🛡️ Мій Захист — Маячок #${cleanId}</div>
+      <div id="scenario-txt" style="font-size:0.78rem;color:#94a3b8;">Очікування сигналу...</div>
+    </div>
+    <span id="status-badge" class="badge">ОНЛАЙН</span>
+  </div>
+  <div id="map"></div>
+  <div class="info-panel">
+    <div class="row" id="coords-row">Координати: <strong>визначаються...</strong></div>
+    <div class="row" id="time-row">Останній зв'язок: <strong>—</strong></div>
+    <a id="gmaps-link" class="nav-link" href="#" target="_blank" rel="noopener">Відкрити точку у Google Картах</a>
+    <div class="events-box" id="events-box">Подій ще не зафіксовано.</div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    const trackId = ${JSON.stringify(cleanId)};
+    const map = L.map('map').setView([48.3794, 31.1656], 6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
+
+    let marker = null;
+    let polyline = L.polyline([], { color: '#ef4444', weight: 4 }).addTo(map);
+    let firstFix = true;
+
+    async function pollTracker() {
+      try {
+        const res = await fetch('/api/track/' + encodeURIComponent(trackId));
+        if (!res.ok) return;
+        const data = await res.json();
+
+        document.getElementById('scenario-txt').textContent = 'Режим: ' + (data.scenarioLabel || 'Активний захист');
+        const badge = document.getElementById('status-badge');
+        const ageSec = Math.round((Date.now() - new Date(data.updatedAt).getTime()) / 1000);
+
+        if (ageSec > 45) {
+          badge.textContent = 'ОФЛАЙН (' + ageSec + ' с тому)';
+          badge.className = 'badge sos';
+        } else if (data.sosActive) {
+          badge.textContent = '🆘 ТРИВОГА SOS';
+          badge.className = 'badge sos';
+        } else {
+          badge.textContent = 'АКТИВНИЙ СИГНАЛ';
+          badge.className = 'badge';
+        }
+
+        const lastTime = new Date(data.updatedAt).toLocaleString('uk-UA');
+        document.getElementById('time-row').innerHTML = 'Останній звʼязок: <strong>' + lastTime + '</strong>';
+
+        if (data.lastPoint) {
+          const { lat, lon, speedKmh, accuracy } = data.lastPoint;
+          document.getElementById('coords-row').innerHTML =
+            'Координати: <strong>' + lat + ', ' + lon + '</strong> • Швидкість: <strong>' + (speedKmh || 0) + ' км/год</strong>' +
+            (accuracy ? ' (±' + accuracy + ' м)' : '');
+          document.getElementById('gmaps-link').href = 'https://www.google.com/maps?q=' + lat + ',' + lon;
+
+          const latLng = [lat, lon];
+          if (!marker) {
+            marker = L.marker(latLng).addTo(map);
+          } else {
+            marker.setLatLng(latLng);
+          }
+          if (firstFix) {
+            map.setView(latLng, 16);
+            firstFix = false;
+          }
+        }
+
+        if (Array.isArray(data.trail) && data.trail.length > 0) {
+          polyline.setLatLngs(data.trail.map((p) => [p.lat, p.lon]));
+        }
+
+        if (Array.isArray(data.events) && data.events.length > 0) {
+          document.getElementById('events-box').innerHTML = data.events
+            .map((e) => '<div class="ev-item"><strong>' + new Date(e.time).toLocaleTimeString('uk-UA') + ':</strong> ' + e.text + '</div>')
+            .join('');
+        }
+      } catch (e) {}
+    }
+
+    pollTracker();
+    setInterval(pollTracker, 5000);
+  </script>
+</body>
+</html>`);
+});
+
 // ==================== ШІ-КОНВЕЄР (GROQ WHISPER + LLM) ====================
 let cachedChatModel = null;
 let cachedWhisperModel = null;
@@ -236,8 +504,8 @@ async function getAvailableModels() {
 
     const chatPriority = [
       'llama-3.3-70b-versatile',
-      'meta-llama/llama-4-maverick-17b-128e-instruct',
       'llama-3.1-8b-instant',
+      'meta-llama/llama-4-maverick-17b-128e-instruct',
       'gemma2-9b-it'
     ];
     cachedChatModel =
@@ -274,23 +542,23 @@ ${scenarioFocus}
    - Огляд у медзакладі проводиться не пізніше 2 годин із моменту виявлення підстав, обов'язково складається протокол відсторонення та видається направлення.
 4. Мобілізація та ТЦК (ЗУ «Про мобілізаційну підготовку та мобілізацію», Постанови КМУ № 560 та № 1487):
    - ТЦК не має права самостійно затримувати людину, силоміць садити в транспорт, забирати телефон або проводити обшук. Адміністративне затримання може здійснювати виключно поліція при наявності законних підстав і зі складанням протоколу затримання (ст. 261 КУпАП).
-5. Відеозйомка:
-   - Фіксація дій поліції та ТЦК у публічному місці дозволена законом (ст. 34 КУ, ст. 307 ЦКУ). Заборонено знімати блокпости, військову техніку та позиції ЗСУ (ст. 114-2 ККУ).
-6. Детектор блефу та самообмови:
-   - Якщо поліцейський або ТЦК називає неіснуючу статтю, підміняє поняття («огляд» замість «обшуку») або вимагає зайвого — це порушення.
-   - Якщо сам громадянин у стресі каже щось небезпечне для себе («я відмовляюсь від тесту взагалі», «зараз сам відкрию багажник», «підпишу не читаючи») — негайно зупини його!
+5. Відеозйомка та телефон:
+   - Фіксація дій поліції та ТЦК у публічному місці дозволена законом (ст. 34 КУ, ст. 307 ЦКУ). Вимагати віддати або розблокувати телефон без ухвали суду заборонено (ст. 30, 31 КУ). Заборонено знімати блокпости, військову техніку та позиції ЗСУ (ст. 114-2 ККУ).
+6. Детектор блефу, самообмови та запитань користувача:
+   - Якщо поліцейський або ТЦК називає неіснуючу статтю, відмовляється представитися, вимагає телефон або підміняє поняття — це порушення ("danger").
+   - Якщо користувач сам питає «які мої подальші дії?» чи озвучує ситуацію — обов'язково дай чіткий інструктаж!
 
 КРИТЕРІЙ СТАТУСУ (STATUS):
-- "danger" (ЧЕРВОНИЙ): незаконна вимога поліції/ТЦК, блеф статтями, заборона зйомки АБО небезпечна помилка самого користувача (відмова від ст. 130, згода на незаконний обшук тощо).
-- "warning" (ЖОВТИЙ): вимога потребує перевірки підстав, документів, сертифіката приладу чи відеофіксації.
+- "danger" (ЧЕРВОНИЙ): незаконна вимога поліції/ТЦК, відмова представитися, вимога віддати телефон, примусове вивезення, блеф статтями АБО небезпечна помилка самого користувача (відмова від ст. 130, згода на незаконний обшук).
+- "warning" (ЖОВТИЙ): вимога потребує перевірки підстав, документів, сертифіката приладу чи відеофіксації, або користувач питає подальші дії.
 - "safe" (ЗЕЛЕНИЙ): вимога законна, виконується спокійно за процедурою.
-- "ignore" (ІГНОР): нерозбірливий шум, випадкові слова без правової вимоги чи питання.
+- "ignore" (ІГНОР): тільки якщо це 1–2 беззмістовні літери чи шум без слів.
 
-ФОРМАТ ВІДПОВІДІ — СУВОРО JSON БЕЗ МАРКДАУНУ ТА ЗАЙВИХ СЛІВ:
+ФОРМАТ ВІДПОВІДІ — СУВОРО JSON ОБ'ЄКТ:
 {
-  "status": "danger" | "warning" | "safe" | "ignore",
+  "status": "danger",
   "verdict": "3–6 слів простою мовою: порушення чи законно",
-  "action": "3–6 слів: що робити руками/тілом зараз",
+  "action": "3–7 слів: що робити руками/тілом зараз",
   "script": "1 коротке, впевнене речення українською для вимови вголос"
 }`;
 }
@@ -311,11 +579,9 @@ app.post('/api/transcribe-audio', async (req, res) => {
     const formData = new FormData();
     formData.append('file', new Blob([audioBuffer], { type: mimeType || 'audio/webm' }), 'speech.webm');
     formData.append('model', whisperModel);
-    // Без примусового language, щоб розпізнавати українську, російську та суржик,
-    // але з юридичним контекстом у prompt:
     formData.append(
       'prompt',
-      'Розмова з поліцією або ТЦК в Україні. Посвідчення, причина зупинки, стаття, документи, багажник, огляд, протокол, поняті, драгер, наркодиспансер, огляд на стан сп’яніння, повістка, затримання, видеосъемка, документы, причина остановки, пройдемте.'
+      'Мене зупинила поліція або ТЦК в Україні. Назвіть причину зупинки, предʼявіть посвідчення, стаття, документи, багажник, огляд, протокол, поняті, драгер, наркодиспансер, повістка, затримання, віддайте телефон, видеосъемка, документы, причина остановки.'
     );
     formData.append('temperature', '0');
 
@@ -330,7 +596,6 @@ app.post('/api/transcribe-audio', async (req, res) => {
     const data = await response.json();
     const rawText = (data.text || '').trim();
 
-    // Відсікаємо типові галюцинації Whisper на шумі/тиші
     const ignorePhrases = [
       'дякую за перегляд',
       'субтитри',
@@ -355,7 +620,12 @@ app.post('/api/transcribe-audio', async (req, res) => {
 app.post('/api/analyze', async (req, res) => {
   try {
     if (!GROQ_API_KEY) {
-      return res.status(400).json({ error: 'Ключ GROQ_API_KEY не задано на сервері' });
+      return res.json({
+        status: 'danger',
+        verdict: 'Відсутній ключ GROQ_API_KEY',
+        action: 'Додайте ключ у налаштуваннях Render',
+        script: 'Сервер не підключено до ШІ — перевірте змінну GROQ_API_KEY.'
+      });
     }
 
     const { chatModel } = await getAvailableModels();
@@ -375,35 +645,58 @@ app.post('/api/analyze', async (req, res) => {
     const activeLabel = scenarioName || (scenario === 'auto' ? 'Зупинка авто' : 'Зупинка на вулиці');
     const modeHint = isQuickPreset
       ? 'Користувач натиснув швидку кнопку ситуації — обов’язково дай чітку відповідь (не ignore).'
-      : 'Якщо це випадковий нерозбірливий уривок без вимоги чи питання — поверни status: "ignore".';
+      : 'Дай чітку правову відповідь на репліку (не повертай ignore, якщо є осмислені слова).';
 
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    const payload = {
+      model: chatModel,
+      messages: [
+        { role: 'system', content: buildUniversalLegalPrompt(scenario) },
+        {
+          role: 'user',
+          content: `Сценарій: ${activeLabel}${locationNote}\n${modeHint}\n\nХронологія розмови:\n${historyContext}\n\nОстання фраза для аналізу: "${currentPhrase}"`
+        }
+      ],
+      response_format: { type: 'json_object' },
+      temperature: 0.15,
+      max_tokens: 300
+    };
+
+    let response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${GROQ_API_KEY}`
       },
-      body: JSON.stringify({
-        model: chatModel,
-        messages: [
-          { role: 'system', content: buildUniversalLegalPrompt(scenario) },
-          {
-            role: 'user',
-            content: `Сценарій: ${activeLabel}${locationNote}\n${modeHint}\n\nХронологія розмови:\n${historyContext}\n\nОстання фраза для аналізу: "${currentPhrase}"`
-          }
-        ],
-        temperature: 0.15,
-        max_tokens: 260
-      })
+      body: JSON.stringify(payload)
     });
 
+    // Якщо обрана модель не підтримує response_format: json_object, повторюємо без нього
+    if (!response.ok) {
+      delete payload.response_format;
+      response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${GROQ_API_KEY}`
+        },
+        body: JSON.stringify(payload)
+      });
+    }
+
     const data = await response.json();
-    if (!response.ok) return res.json({ error: 'Помилка аналізу ШІ' });
+    if (!response.ok) {
+      const apiErrMsg = data?.error?.message || `HTTP ${response.status}`;
+      return res.json({
+        status: 'warning',
+        verdict: 'Тимчасова пауза ШІ',
+        action: 'Фіксуйте розмову на відео безперервно',
+        script: `Назвіть, будь ласка, ваше прізвище, посаду та законну підставу вимоги. (${apiErrMsg.slice(0, 45)})`
+      });
+    }
 
     let rawContent = data.choices?.[0]?.message?.content?.trim() || '';
     rawContent = rawContent.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
 
-    // Витягуємо JSON із відповіді моделі
     const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
     if (jsonMatch) {
       try {
@@ -412,9 +705,9 @@ app.post('/api/analyze', async (req, res) => {
         const status = validStatuses.includes(parsed.status) ? parsed.status : 'warning';
         return res.json({
           status,
-          verdict: (parsed.verdict || '').trim(),
-          action: (parsed.action || '').trim(),
-          script: (parsed.script || '').trim()
+          verdict: (parsed.verdict || 'Потребує перевірки підстав').trim(),
+          action: (parsed.action || 'Фіксуйте на камеру та не поспішайте').trim(),
+          script: (parsed.script || 'Назвіть ваше прізвище, посаду та статтю закону.').trim()
         });
       } catch {
         // Fallback нижче
@@ -424,11 +717,16 @@ app.post('/api/analyze', async (req, res) => {
     res.json({
       status: 'warning',
       verdict: 'Потребує перевірки підстав',
-      action: 'Фіксуйте на відео, не поспішайте',
-      script: rawContent.slice(0, 180)
+      action: 'Фіксуйте на відео, не передавайте речі без протоколу',
+      script: rawContent.slice(0, 180) || 'Назвіть ваше прізвище, посаду та законну підставу звернення.'
     });
   } catch (err) {
-    res.status(500).json({ error: 'Помилка сервера' });
+    res.json({
+      status: 'warning',
+      verdict: 'Помилка зʼєднання із сервером',
+      action: 'Продовжуйте відеозапис локально',
+      script: 'Я веду відеофіксацію. Назвіть ваше прізвище, звання та підставу звернення.'
+    });
   }
 });
 
