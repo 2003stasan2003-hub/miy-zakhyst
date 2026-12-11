@@ -84,7 +84,6 @@
   const aiScriptText = document.getElementById('ai-script-text');
   const speakNowBtn = document.getElementById('speak-now-btn');
   const voicePrompterBtn = document.getElementById('voice-prompter-btn');
-  const presetBtns = document.querySelectorAll('.preset-btn');
 
   const logsList = document.getElementById('logs-list');
   const clearLogsBtn = document.getElementById('clear-logs-btn');
@@ -726,7 +725,7 @@
     logsList.prepend(card);
   }
 
-  async function requestLegalGuidance(phrase, isQuickPreset = false) {
+  async function requestLegalGuidance(phrase) {
     const timeStr = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     aiTranscriptBox.textContent = `«${phrase}»`;
 
@@ -747,7 +746,6 @@
           transcript: phrase,
           text: phrase,
           location: state.lastLocation,
-          isQuickPreset,
           history: state.conversationHistory.slice(-6)
         })
       });
@@ -771,19 +769,6 @@
       aiChunkStatus.textContent = 'Немає звʼязку з сервером';
     }
   }
-
-  presetBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const promptText = btn.dataset.prompt;
-      if (!promptText) return;
-      if (promptText.includes('Тест') || promptText.includes('авто')) {
-        state.currentScenario = 'auto';
-        scenarioChips.forEach((c) => c.classList.toggle('active', c.dataset.scenario === 'auto'));
-        activeScenarioBadge.textContent = 'Сценарій: Зупинка авто';
-      }
-      requestLegalGuidance(promptText, true);
-    });
-  });
 
   async function processAudioChunkBlob(audioBlob, hadVoiceActivity) {
     if (!optAiEnabled.checked || !audioBlob || audioBlob.size < 900) return;
@@ -826,7 +811,7 @@
         return;
       }
 
-      await requestLegalGuidance(transcript, false);
+      await requestLegalGuidance(transcript);
     } catch (err) {
       console.warn('Помилка конвеєра ШІ:', err);
       aiChunkStatus.textContent = 'Очікування зв’язку';
