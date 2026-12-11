@@ -155,61 +155,33 @@ function initMenuAndNavigation() {
 }
 
 function renderMenuQrCode() {
-  const canvas = document.getElementById('qr-canvas');
+  const container = document.getElementById('qr-container');
   const urlText = document.getElementById('qr-url-text');
-  const appUrl = window.location.href;
+  const appUrl = window.location.origin + '/';
 
   if (urlText) {
     urlText.textContent = appUrl;
   }
 
-  if (!canvas || !canvas.getContext) return;
-  const ctx = canvas.getContext('2d');
-  const size = 25;
-  const cell = Math.floor(canvas.width / size);
+  if (!container) return;
+  container.innerHTML = '';
 
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = '#091a2c';
-
-  const isFinder = (r, c) => {
-    const boxes = [
-      [0, 0],
-      [0, size - 7],
-      [size - 7, 0]
-    ];
-    for (const [br, bc] of boxes) {
-      if (r >= br && r < br + 7 && c >= bc && c < bc + 7) {
-        const ir = r - br;
-        const ic = c - bc;
-        if (ir === 0 || ir === 6 || ic === 0 || ic === 6) return true;
-        if (ir >= 2 && ir <= 4 && ic >= 2 && ic <= 4) return true;
-        return false;
-      }
-    }
-    return null;
-  };
-
-  let hash = 2166136261;
-  for (let i = 0; i < appUrl.length; i++) {
-    hash ^= appUrl.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      const finder = isFinder(r, c);
-      let dark = false;
-      if (finder !== null) {
-        dark = finder;
-      } else {
-        const bit = ((hash >>> ((r * size + c) % 31)) ^ (r * 31 + c * 17)) & 1;
-        dark = bit === 1;
-      }
-      if (dark) {
-        ctx.fillRect(c * cell, r * cell, cell, cell);
-      }
-    }
+  if (typeof QRCode !== 'undefined') {
+    new QRCode(container, {
+      text: appUrl,
+      width: 170,
+      height: 170,
+      colorDark: '#071929',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M
+    });
+  } else {
+    const img = document.createElement('img');
+    img.src = `https://api.qrserver.com/v1/create-qr-code/?size=170x170&data=${encodeURIComponent(appUrl)}`;
+    img.alt = 'QR-код застосунку';
+    img.width = 170;
+    img.height = 170;
+    container.appendChild(img);
   }
 }
 
