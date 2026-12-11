@@ -12,41 +12,56 @@
   <!-- ВІТАЛЬНА СТОРІНКА -->
   <div id="welcome-screen" class="screen">
     <div class="welcome-container">
+      <!-- Головний логотип: щит із класичним тризубом та мікросхемою -->
       <div class="hero-emblem" aria-hidden="true">
         <svg viewBox="0 0 120 136" class="emblem-svg">
           <defs>
             <linearGradient id="shieldBorderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#22d3ee"/>
-              <stop offset="50%" stop-color="#10b981"/>
-              <stop offset="100%" stop-color="#3b82f6"/>
+              <stop offset="0%" stop-color="#34d399"/>
+              <stop offset="50%" stop-color="#22d3ee"/>
+              <stop offset="100%" stop-color="#2563eb"/>
             </linearGradient>
-            <linearGradient id="shieldFillGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#0d3b5c"/>
-              <stop offset="100%" stop-color="#061726"/>
+            <linearGradient id="shieldFillGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#0f3c5c"/>
+              <stop offset="100%" stop-color="#071b2e"/>
+            </linearGradient>
+            <linearGradient id="tridentGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#a7f3d0"/>
+              <stop offset="100%" stop-color="#5eead4"/>
             </linearGradient>
           </defs>
-          <!-- Контур щита -->
-          <path d="M60 6 L108 24 V64 C108 96 86 118 60 130 C34 118 12 96 12 64 V24 Z" fill="url(#shieldFillGrad)" stroke="url(#shieldBorderGrad)" stroke-width="4.5"/>
-          <path d="M60 13 L101 29 V63 C101 91 82 111 60 122 C38 111 19 91 19 63 V29 Z" fill="none" stroke="rgba(34,211,238,0.28)" stroke-width="1.5"/>
-          <!-- Лінії мікросхеми справа на щиті -->
-          <g stroke="#10b981" stroke-width="1.8" stroke-linecap="round" fill="none" opacity="0.85">
-            <path d="M76 30 H88 L94 36 V48"/>
-            <circle cx="94" cy="51" r="2.2" fill="#22d3ee"/>
-            <path d="M78 46 H90 L95 52 V66"/>
-            <circle cx="95" cy="69" r="2.2" fill="#10b981"/>
-            <path d="M74 64 H86 L91 70 V82"/>
-            <circle cx="91" cy="85" r="2.2" fill="#22d3ee"/>
-            <path d="M68 82 H79 L84 88 V98"/>
-            <circle cx="84" cy="101" r="2" fill="#10b981"/>
+          <!-- Зовнішній та внутрішній контур щита -->
+          <path d="M60 6 L108 23 V63 C108 95 86 117 60 129 C34 117 12 95 12 63 V23 Z" fill="url(#shieldFillGrad)" stroke="url(#shieldBorderGrad)" stroke-width="4.2"/>
+          <path d="M60 12 L102 27 V62 C102 91 83 111 60 122 C37 111 18 91 18 62 V27 Z" fill="none" stroke="rgba(94, 234, 212, 0.35)" stroke-width="1.4"/>
+          <!-- Доріжки мікросхеми справа -->
+          <g stroke="#5eead4" stroke-width="1.6" stroke-linecap="round" fill="none" opacity="0.85">
+            <path d="M77 27 H89 L95 33 V46"/>
+            <circle cx="95" cy="49" r="2" fill="#5eead4"/>
+            <path d="M80 41 H91 L96 46 V62"/>
+            <circle cx="96" cy="65" r="2" fill="#34d399"/>
+            <path d="M76 58 H88 L93 63 V79"/>
+            <circle cx="93" cy="82" r="2" fill="#5eead4"/>
+            <path d="M71 76 H82 L87 81 V95"/>
+            <circle cx="87" cy="98" r="2" fill="#34d399"/>
+            <path d="M65 93 H75 L79 97 V108"/>
+            <circle cx="79" cy="111" r="1.8" fill="#5eead4"/>
           </g>
-          <!-- Фігурний Тризуб -->
-          <g stroke="#e0f2fe" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none">
-            <path d="M60 28 V96"/>
-            <path d="M55 34 L60 27 L65 34"/>
-            <path d="M40 38 V66 C40 76 47 81 60 81 C73 81 80 76 80 66 V38"/>
-            <path d="M40 46 L33 40 M80 46 L87 40"/>
-            <path d="M40 58 H52 M68 58 H80"/>
-            <path d="M48 81 L60 96 L72 81"/>
+          <!-- Класичний український тризуб -->
+          <g stroke="url(#tridentGrad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none">
+            <!-- Центральний стрижень і вістря -->
+            <path d="M60 24 L56 33 L60 40 L64 33 Z"/>
+            <path d="M60 40 V98"/>
+            <!-- Лівий і правий зубці -->
+            <path d="M38 33 V71 C38 79 44 83 53 83 H67 C76 83 82 79 82 71 V33"/>
+            <path d="M38 33 L34 39 L38 45"/>
+            <path d="M82 33 L86 39 L82 45"/>
+            <!-- Внутрішні вигини тризуба -->
+            <path d="M38 56 H49 L53 49 V72 L45 78"/>
+            <path d="M82 56 H71 L67 49 V72 L75 78"/>
+            <path d="M47 65 H53"/>
+            <path d="M67 65 H73"/>
+            <!-- Нижня основа -->
+            <path d="M49 83 L60 98 L71 83"/>
           </g>
         </svg>
       </div>
@@ -54,38 +69,48 @@
       <h1 class="welcome-title">Мій Захист</h1>
       <p class="welcome-subtitle">Мобільна Безпека</p>
 
+      <!-- Центральна інформаційна картка -->
       <div class="info-banner-card">
-        <div class="banner-shield-box" aria-hidden="true">
-          <svg viewBox="0 0 120 136" class="banner-shield-svg">
-            <path d="M60 8 L106 25 V64 C106 94 85 116 60 128 C35 116 14 94 14 64 V25 Z" fill="#081b2e" stroke="#f8fafc" stroke-width="5"/>
-            <g stroke="#f8fafc" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none">
-              <path d="M60 30 V94"/>
-              <path d="M55 36 L60 29 L65 36"/>
-              <path d="M41 40 V66 C41 75 48 80 60 80 C72 80 79 75 79 66 V40"/>
-              <path d="M41 48 L35 42 M79 48 L85 42"/>
-              <path d="M41 59 H52 M68 59 H79"/>
-              <path d="M49 80 L60 94 L71 80"/>
-            </g>
-          </svg>
-        </div>
-        <div class="banner-copy">
+        <div class="banner-top-row">
+          <div class="banner-shield-box" aria-hidden="true">
+            <svg viewBox="0 0 120 136" class="banner-shield-svg">
+              <path d="M60 8 L106 24 V63 C106 94 85 116 60 128 C35 116 14 94 14 63 V24 Z" fill="none" stroke="#ffffff" stroke-width="6"/>
+              <g stroke="#ffffff" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <path d="M60 25 L56 34 L60 41 L64 34 Z"/>
+                <path d="M60 41 V97"/>
+                <path d="M38 34 V71 C38 79 44 83 53 83 H67 C76 83 82 79 82 71 V34"/>
+                <path d="M38 34 L34 40 L38 46"/>
+                <path d="M82 34 L86 40 L82 46"/>
+                <path d="M38 56 H49 L53 49 V72 L45 78"/>
+                <path d="M82 56 H71 L67 49 V72 L75 78"/>
+                <path d="M47 65 H53"/>
+                <path d="M67 65 H73"/>
+                <path d="M49 83 L60 97 L71 83"/>
+              </g>
+            </svg>
+          </div>
           <div class="banner-heading">
             <span class="hl-white">ЦИФРОВИЙ</span><br>
             <span class="hl-white">ЗАХИСТ І</span><br>
-            <span class="hl-green">ВЗАЄМОДІЯ</span><br>
-            <span class="hl-green">З ПОЛІЦІЄЮ</span>
+            <span class="hl-teal">ВЗАЄМОДІЯ</span><br>
+            <span class="hl-teal">З ПОЛІЦІЄЮ</span>
           </div>
-          <p class="banner-desc">Натисніть, щоб почати активний захист та отримати правову допомогу ШІ.</p>
         </div>
+        <p class="banner-desc">Натисніть, щоб почати активний захист та отримати правову допомогу ШІ.</p>
       </div>
 
+      <!-- Кнопки вибору платформи -->
       <div class="platform-stack">
         <button type="button" id="btn-pwa" class="platform-pill active">
-          <span class="pill-icon">🤖</span>
+          <svg viewBox="0 0 24 24" class="platform-svg-icon" aria-hidden="true">
+            <path fill="currentColor" d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85a.637.637 0 0 0-.83.22l-1.88 3.24a11.43 11.43 0 0 0-8.94 0L5.65 5.67a.643.643 0 0 0-.87-.2c-.28.18-.37.54-.22.83L6.4 9.48A10.81 10.81 0 0 0 1 18h22a10.81 10.81 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/>
+          </svg>
           <span>ВСТАНОВИТИ ДЛЯ ANDROID</span>
         </button>
         <button type="button" id="btn-web" class="platform-pill">
-          <span class="pill-icon"></span>
+          <svg viewBox="0 0 24 24" class="platform-svg-icon" aria-hidden="true">
+            <path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.32c.67-.81 1.12-1.94 1-3.07-.96.04-2.13.64-2.82 1.45-.61.7-.15 1.86-1.02 2.96 1.07.08 2.17-.53 2.84-1.34z"/>
+          </svg>
           <span>ВЕБ-ПЕРЕГЛЯД ДЛЯ IPHONE</span>
         </button>
       </div>
@@ -101,11 +126,12 @@
       <div class="brand-box">
         <div class="brand-row">
           <svg viewBox="0 0 120 136" class="header-emblem-svg" aria-hidden="true">
-            <path d="M60 6 L108 24 V64 C108 96 86 118 60 130 C34 118 12 96 12 64 V24 Z" fill="#071a2b" stroke="#22d3ee" stroke-width="5.5"/>
-            <g stroke="#e0f2fe" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none">
-              <path d="M60 30 V94"/>
-              <path d="M41 40 V66 C41 75 48 80 60 80 C72 80 79 75 79 66 V40"/>
-              <path d="M41 59 H52 M68 59 H79"/>
+            <path d="M60 6 L108 23 V63 C108 95 86 117 60 129 C34 117 12 95 12 63 V23 Z" fill="#071b2e" stroke="#34d399" stroke-width="5"/>
+            <g stroke="#a7f3d0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none">
+              <path d="M60 25 V97"/>
+              <path d="M38 34 V71 C38 79 44 83 53 83 H67 C76 83 82 79 82 71 V34"/>
+              <path d="M38 56 H49 L53 49 V72"/>
+              <path d="M82 56 H71 L67 49 V72"/>
             </g>
           </svg>
           <span class="brand-title">Мій Захист</span>
@@ -121,23 +147,25 @@
           <div class="shield-inner">
             <svg viewBox="0 0 120 136" class="shield-emblem-svg" aria-hidden="true">
               <defs>
-                <linearGradient id="btnShieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#22d3ee"/>
-                  <stop offset="55%" stop-color="#10b981"/>
-                  <stop offset="100%" stop-color="#3b82f6"/>
+                <linearGradient id="btnShieldBorder" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#34d399"/>
+                  <stop offset="50%" stop-color="#22d3ee"/>
+                  <stop offset="100%" stop-color="#2563eb"/>
                 </linearGradient>
               </defs>
-              <path d="M60 6 L108 24 V64 C108 96 86 118 60 130 C34 118 12 96 12 64 V24 Z" fill="#071a2b" stroke="url(#btnShieldGrad)" stroke-width="5"/>
-              <g stroke="#10b981" stroke-width="2" stroke-linecap="round" fill="none">
-                <path d="M76 32 H88 L93 38 V50"/>
-                <path d="M78 52 H90 L94 58 V72"/>
+              <path d="M60 6 L108 23 V63 C108 95 86 117 60 129 C34 117 12 95 12 63 V23 Z" fill="#071b2e" stroke="url(#btnShieldBorder)" stroke-width="4.5"/>
+              <g stroke="#5eead4" stroke-width="1.8" stroke-linecap="round" fill="none">
+                <path d="M77 27 H89 L95 33 V46"/>
+                <path d="M80 44 H91 L96 49 V65"/>
+                <path d="M75 64 H87 L92 69 V83"/>
               </g>
-              <g stroke="#e0f2fe" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round" fill="none">
-                <path d="M60 28 V96"/>
-                <path d="M55 34 L60 27 L65 34"/>
-                <path d="M40 38 V66 C40 76 47 81 60 81 C73 81 80 76 80 66 V38"/>
-                <path d="M40 58 H52 M68 58 H80"/>
-                <path d="M48 81 L60 96 L72 81"/>
+              <g stroke="#a7f3d0" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                <path d="M60 24 L56 33 L60 40 L64 33 Z"/>
+                <path d="M60 40 V98"/>
+                <path d="M38 33 V71 C38 79 44 83 53 83 H67 C76 83 82 79 82 71 V33"/>
+                <path d="M38 56 H49 L53 49 V72 L45 78"/>
+                <path d="M82 56 H71 L67 49 V72 L75 78"/>
+                <path d="M49 83 L60 98 L71 83"/>
               </g>
             </svg>
             <div id="shield-title" class="shield-title">АКТИВНИЙ ЗАХИСТ</div>
