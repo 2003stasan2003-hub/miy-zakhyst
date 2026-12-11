@@ -1,131 +1,141 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Мій Захист — Мобільна Безпека</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="app-container">
-    <!-- Верхній логотип: щит із гербом та мікросхемою -->
-    <div class="hero-shield-wrap">
-      <svg class="hero-shield" viewBox="0 0 140 160" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="shieldBorder" x1="15" y1="12" x2="125" y2="148" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#38bdf8" />
-            <stop offset="50%" stop-color="#22d38a" />
-            <stop offset="100%" stop-color="#1d4ed8" />
-          </linearGradient>
-          <linearGradient id="shieldFill" x1="70" y1="12" x2="70" y2="148" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#12384c" />
-            <stop offset="100%" stop-color="#091928" />
-          </linearGradient>
-          <linearGradient id="tridentGrad" x1="45" y1="35" x2="95" y2="115" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#67e8f9" />
-            <stop offset="50%" stop-color="#34d399" />
-            <stop offset="100%" stop-color="#38bdf8" />
-          </linearGradient>
-        </defs>
 
-        <!-- Основа щита -->
-        <path d="M70 10L122 29V74C122 111 99 136 70 150C41 136 18 111 18 74V29L70 10Z"
-              fill="url(#shieldFill)" stroke="url(#shieldBorder)" stroke-width="5" />
-        <!-- Внутрішня рамка щита -->
-        <path d="M70 19L113 35V74C113 105 94 127 70 139C46 127 27 105 27 74V35L70 19Z"
-              stroke="rgba(56, 189, 248, 0.35)" stroke-width="1.5" />
-
-        <!-- Доріжки мікросхеми справа -->
-        <g stroke="#22d38a" stroke-width="1.8" stroke-linecap="round" opacity="0.85">
-          <path d="M90 34H103L109 40" />
-          <circle cx="109" cy="40" r="2.2" fill="#22d38a" />
-          <path d="M94 48H108" />
-          <circle cx="108" cy="48" r="2.2" fill="#38bdf8" />
-          <path d="M93 62H104L110 68" />
-          <circle cx="110" cy="68" r="2.2" fill="#22d38a" />
-          <path d="M91 78H102L107 84" />
-          <circle cx="107" cy="84" r="2.2" fill="#38bdf8" />
-          <path d="M84 96L93 105V115" />
-          <circle cx="93" cy="115" r="2.2" fill="#22d38a" />
-          <path d="M76 106L82 112V124" />
-          <circle cx="82" cy="124" r="2.2" fill="#38bdf8" />
-        </g>
-
-        <!-- Детальний Тризуб -->
-        <g stroke="url(#tridentGrad)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round">
-          <!-- Центральний зубець -->
-          <path d="M70 36L66 46V94L70 112L74 94V46L70 36Z" />
-          <!-- Ліве крило -->
-          <path d="M47 44C45 58 45 73 47 88H66" />
-          <path d="M47 44L53 51V77L66 84" />
-          <!-- Праве крило -->
-          <path d="M93 44C95 58 95 73 93 88H74" />
-          <path d="M93 44L87 51V77L74 84" />
-          <!-- Перекладина та основа -->
-          <path d="M56 96H84" />
-          <path d="M62 88L70 104L78 88" />
-        </g>
-      </svg>
-    </div>
-
-    <!-- Заголовок -->
-    <header class="brand-header">
-      <h1>Мій Захист</h1>
-      <p class="subtitle">Мобільна Безпека</p>
-    </header>
-
-    <!-- Центральна картка -->
-    <section class="feature-card">
-      <div class="feature-top">
-        <svg class="card-shield" viewBox="0 0 120 138" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M60 8L106 25V65C106 96 86 118 60 130C34 118 14 96 14 65V25L60 8Z"
-                stroke="#ffffff" stroke-width="6.5" />
-          <path d="M60 17L98 31V65C98 91 81 110 60 120C39 110 22 91 22 65V31L60 17Z"
-                stroke="#ffffff" stroke-width="2.5" opacity="0.85" />
-          <!-- Білий Тризуб -->
-          <g stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M60 33L56.5 42V84L60 100L63.5 84V42L60 33Z" />
-            <path d="M40 40C38.5 52 38.5 65 40 78H56.5" />
-            <path d="M40 40L45.5 46V68L56.5 74" />
-            <path d="M80 40C81.5 52 81.5 65 80 78H63.5" />
-            <path d="M80 40L74.5 46V68L63.5 74" />
-            <path d="M48 85H72" />
-            <path d="M53 78L60 92L67 78" />
-          </g>
+  <!-- ВІТАЛЬНА СТОРІНКА -->
+  <div id="welcome-screen" class="screen">
+    <div class="welcome-container">
+      <div class="hero-emblem" aria-hidden="true">
+        <svg viewBox="0 0 96 108" class="emblem-svg">
+          <defs>
+            <linearGradient id="topShieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#22d3ee"/>
+              <stop offset="55%" stop-color="#10b981"/>
+              <stop offset="100%" stop-color="#2563eb"/>
+            </linearGradient>
+          </defs>
+          <path d="M48 5 L86 19 V52 C86 77 69 94 48 103 C27 94 10 77 10 52 V19 Z" fill="#061929" stroke="url(#topShieldGrad)" stroke-width="4"/>
+          <path d="M48 27 V73 M34 37 V55 C34 62 39 66 48 66 C57 66 62 62 62 55 V37 M34 45 L27 38 M62 45 L69 38" stroke="#22d3ee" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
         </svg>
-
-        <h2 class="feature-title">
-          ЦИФРОВИЙ<br />
-          ЗАХИСТ І<br />
-          <span>ВЗАЄМОДІЯ<br />З ПОЛІЦІЄЮ</span>
-        </h2>
       </div>
 
-      <p class="feature-desc">
-        Натисніть, щоб почати активний захист та отримати правову допомогу ШІ.
-      </p>
+      <h1 class="welcome-title">Мій Захист</h1>
+      <p class="welcome-subtitle">Мобільна Безпека</p>
+
+      <div class="info-banner-card">
+        <div class="banner-shield-box" aria-hidden="true">
+          <svg viewBox="0 0 64 74" class="banner-shield-svg">
+            <path d="M32 4 L58 14 V36 C58 53 46 65 32 70 C18 65 6 53 6 36 V14 Z" fill="#091d30" stroke="#e2e8f0" stroke-width="3.5"/>
+            <path d="M32 19 V51 M22 26 V38 C22 43 26 46 32 46 C38 46 42 43 42 38 V26 M22 32 L17 27 M42 32 L47 27" stroke="#e2e8f0" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          </svg>
+        </div>
+        <div class="banner-copy">
+          <div class="banner-heading">
+            <span class="hl-cyan">ЦИФРОВИЙ</span><br>
+            <span class="hl-cyan">ЗАХИСТ І</span><br>
+            <span class="hl-cyan">ВЗАЄМОДІЯ</span><br>
+            <span class="hl-cyan">З ПОЛІЦІЄЮ</span>
+          </div>
+          <p class="banner-desc">Натисніть, щоб почати активний захист та отримати правову допомогу ШІ.</p>
+        </div>
+      </div>
+
+      <div class="platform-stack">
+        <button type="button" id="btn-pwa" class="platform-pill active">
+          <span class="pill-icon">🤖</span>
+          <span>ВСТАНОВИТИ ДЛЯ ANDROID</span>
+        </button>
+        <button type="button" id="btn-web" class="platform-pill">
+          <span class="pill-icon"></span>
+          <span>ВЕБ-ПЕРЕГЛЯД ДЛЯ IPHONE</span>
+        </button>
+      </div>
+
+      <button type="button" id="btn-start" class="primary-start-btn">ПОЧАТИ</button>
+    </div>
+  </div>
+
+  <!-- ОСНОВНИЙ ЕКРАН ДОДАТКА -->
+  <div id="app-screen" class="screen hidden">
+    <header class="top-bar">
+      <button type="button" id="open-menu" class="icon-btn" aria-label="Меню">☰</button>
+      <div class="brand-box">
+        <div class="brand-title">МІЙ ЗАХИСТ</div>
+        <div class="brand-sub">Активний режим</div>
+      </div>
+      <button type="button" id="sos-btn" class="sos-btn">SOS</button>
+    </header>
+
+    <main id="view-shield" class="view-section active">
+      <div class="shield-section">
+        <button type="button" id="shield-btn" class="shield-btn">
+          <div class="shield-inner">
+            <div class="shield-icon">🛡️</div>
+            <div id="shield-title" class="shield-title">АКТИВНИЙ ЗАХИСТ</div>
+            <div id="shield-sub" class="shield-sub">Натисніть для відеофіксації та ШІ</div>
+          </div>
+        </button>
+      </div>
+
+      <div class="active-defense-box">
+        <div class="record-header">
+          <span id="mic-live-badge">⚠️ Перевірте дозволи мікрофона/камери</span>
+          <span id="scenario-active-label">Зупинка на вулиці</span>
+        </div>
+        <div class="video-wrapper">
+          <video id="camera-preview" autoplay muted playsinline></video>
+        </div>
+        <div class="ai-advisor-card">
+          <div class="ai-header">⚖️ ШІ-порадник</div>
+          <div id="ai-advice-text" class="ai-advice-text">Обрано сценарій: «Зупинка на вулиці». Натисніть «АКТИВНИЙ ЗАХИСТ», щоб розпочати фіксацію та аналіз.</div>
+        </div>
+      </div>
+
+      <div class="scenarios-grid">
+        <button type="button" class="scenario-card active" data-scenario="street">Зупинка на вулиці</button>
+        <button type="button" class="scenario-card" data-scenario="auto">Зупинка авто</button>
+        <button type="button" class="scenario-card disabled" data-scenario="customs">Митниця</button>
+        <button type="button" class="scenario-card disabled" data-scenario="emergency">Аварійні служби</button>
+      </div>
+    </main>
+
+    <section id="view-logs" class="view-section">
+      <h2>Журнал подій та порад</h2>
+      <div id="logs-list" class="logs-list">Записів ще немає.</div>
     </section>
 
-    <!-- Кнопки встановлення та старту -->
-    <div class="actions-group">
-      <button id="btn-install-android" class="outline-btn" type="button">
-        <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M17.6 9.48l1.84-3.18c.16-.31.04-.69-.26-.85a.637.637 0 0 0-.83.22l-1.88 3.24a11.463 11.463 0 0 0-8.94 0L5.65 5.67a.643.643 0 0 0-.87-.2c-.28.18-.37.54-.22.83L6.4 9.48A10.78 10.78 0 0 0 1 18h22a10.78 10.78 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/>
-        </svg>
-        <span>ВСТАНОВИТИ ДЛЯ ANDROID</span>
-      </button>
+    <nav class="bottom-nav">
+      <button type="button" class="nav-btn active" data-target="view-shield">🛡️<span>Захист</span></button>
+      <button type="button" class="nav-btn" data-target="view-logs">📋<span>Журнал</span></button>
+      <button type="button" id="nav-open-menu" class="nav-btn">⚙️<span>Меню</span></button>
+    </nav>
+  </div>
 
-      <button id="btn-web-iphone" class="outline-btn" type="button">
-        <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.32c.67-.81 1.12-1.94 1-3.07-.96.04-2.13.64-2.82 1.45-.61.7-.15 1.85-1.02 2.96 1.07.08 2.17-.53 2.84-1.34z"/>
-        </svg>
-        <span>ВЕБ-ПЕРЕГЛЯД ДЛЯ IPHONE</span>
-      </button>
+  <!-- МЕНЮ ДОДАТКА -->
+  <div id="menu-overlay" class="hidden">
+    <div class="menu-content">
+      <div class="menu-top">
+        <h2>Меню та QR-код</h2>
+        <button type="button" id="close-menu" class="icon-btn" aria-label="Закрити">✕</button>
+      </div>
 
-      <button id="btn-start" class="primary-btn" type="button">
-        ПОЧАТИ
-      </button>
+      <div class="qr-card">
+        <div class="qr-title">Відкрити на смартфоні</div>
+        <canvas id="qr-canvas" width="180" height="180" aria-label="QR-код застосунку"></canvas>
+        <div id="qr-url-text" class="qr-url-text"></div>
+      </div>
+
+      <button type="button" id="btn-show-welcome" class="menu-item">Показати вітальний екран</button>
+      <button type="button" id="btn-update-app" class="menu-item warn">Оновити / Скинути кеш</button>
     </div>
-  </main>
+  </div>
+
+  <script src="app.js"></script>
 </body>
 </html>
