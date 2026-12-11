@@ -11,39 +11,60 @@
   <!-- ВІТАЛЬНА СТОРІНКА -->
   <div id="welcome-screen" class="screen">
     <div class="welcome-container">
-      <div class="logo">🛡️</div>
-      <h1>Мій Захист</h1>
-      <p class="mission">Ваш персональний цифровий адвокат. Фіксація дій поліції, захист прав, юридичний супровід у реальному часі.</p>
-
-      <div class="permissions-info">
-        <h3>Необхідні дозволи для вашої безпеки:</h3>
-        <ul>
-          <li><strong>Камера:</strong> безперервна відеофіксація подій</li>
-          <li><strong>Мікрофон:</strong> запис розмови та робота ШІ-суфлера</li>
-          <li><strong>Геолокація:</strong> автоматична відправка SOS</li>
-        </ul>
+      <div class="hero-emblem" aria-hidden="true">
+        <svg viewBox="0 0 96 108" class="emblem-svg">
+          <defs>
+            <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#22d3ee"/>
+              <stop offset="55%" stop-color="#10b981"/>
+              <stop offset="100%" stop-color="#2563eb"/>
+            </linearGradient>
+          </defs>
+          <path d="M48 6 L86 20 V52 C86 77 69 94 48 102 C27 94 10 77 10 52 V20 Z" fill="#071928" stroke="url(#shieldGrad)" stroke-width="4"/>
+          <path d="M48 26 V72 M35 36 V54 C35 61 40 65 48 65 C56 65 61 61 61 54 V36 M35 44 L29 38 M61 44 L67 38" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        </svg>
       </div>
 
-      <div class="platform-selector">
-        <button type="button" id="btn-pwa" class="opt-btn active" disabled>Встановити додаток (Android)</button>
-        <button type="button" id="btn-web" class="opt-btn">Браузер (iOS)</button>
+      <h1 class="welcome-title">Мій Захист</h1>
+      <p class="welcome-subtitle">Мобільна Безпека</p>
+
+      <div class="info-banner-card">
+        <div class="banner-shield-box" aria-hidden="true">
+          <svg viewBox="0 0 64 74" class="banner-shield-svg">
+            <path d="M32 4 L58 14 V36 C58 53 46 65 32 70 C18 65 6 53 6 36 V14 Z" fill="#0b1d2e" stroke="#e2e8f0" stroke-width="3.5"/>
+            <path d="M32 18 V49 M23 25 V37 C23 42 27 45 32 45 C37 45 41 42 41 37 V25" stroke="#e2e8f0" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+          </svg>
+        </div>
+        <div class="banner-copy">
+          <div class="banner-heading">ЦИФРОВИЙ ЗАХИСТ І ВЗАЄМОДІЯ З ПОЛІЦІЄЮ</div>
+          <p class="banner-desc">Натисніть, щоб почати активний захист та отримати правову допомогу ШІ.</p>
+        </div>
       </div>
 
-      <button type="button" id="btn-start" class="start-btn">СТАРТ</button>
+      <div class="platform-stack">
+        <button type="button" id="btn-pwa" class="platform-pill active">
+          <span class="pill-icon">🤖</span>
+          <span>ВСТАНОВИТИ ДЛЯ ANDROID</span>
+        </button>
+        <button type="button" id="btn-web" class="platform-pill">
+          <span class="pill-icon"></span>
+          <span>ВЕБ-ПЕРЕГЛЯД ДЛЯ IPHONE</span>
+        </button>
+      </div>
+
+      <button type="button" id="btn-start" class="primary-start-btn">ПОЧАТИ</button>
     </div>
   </div>
 
-  <!-- ОСНОВНИЙ ЕКРАН (прихований до старту) -->
+  <!-- ОСНОВНИЙ ЕКРАН -->
   <div id="app-screen" class="screen hidden">
     <header class="top-bar">
       <button type="button" id="open-menu" class="icon-btn" aria-label="Меню">☰</button>
       <div class="brand-box">
-        <div>
-          <div class="brand-title">МІЙ ЗАХИСТ</div>
-          <div class="brand-sub">Активний режим</div>
-        </div>
+        <div class="brand-title">МІЙ ЗАХИСТ</div>
+        <div class="brand-sub">Активний режим</div>
       </div>
-      <button type="button" id="sos-btn" class="sos-kids-btn">SOS</button>
+      <button type="button" id="sos-btn" class="sos-btn">SOS</button>
     </header>
 
     <main id="view-shield" class="view-section active">
@@ -59,7 +80,7 @@
 
       <div class="active-defense-box">
         <div class="record-header">
-          <span id="mic-live-badge">🎙️ Очікування запуску</span>
+          <span id="mic-live-badge">⚠️ Перевірте дозволи мікрофона/камери</span>
           <span id="scenario-active-label">Зупинка на вулиці</span>
         </div>
         <div class="video-wrapper">
@@ -95,9 +116,16 @@
   <div id="menu-overlay" class="hidden">
     <div class="menu-content">
       <div class="menu-top">
-        <h2>Налаштування</h2>
+        <h2>Меню та QR-код</h2>
         <button type="button" id="close-menu" class="icon-btn" aria-label="Закрити">✕</button>
       </div>
+
+      <div class="qr-card">
+        <div class="qr-title">Відкрити на смартфоні</div>
+        <canvas id="qr-canvas" width="180" height="180" aria-label="QR-код застосунку"></canvas>
+        <div id="qr-url-text" class="qr-url-text"></div>
+      </div>
+
       <button type="button" id="btn-show-welcome" class="menu-item">Показати вітальний екран</button>
       <button type="button" id="btn-update-app" class="menu-item warn">Оновити / Скинути кеш</button>
     </div>
