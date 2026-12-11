@@ -1,12 +1,13 @@
 :root {
-  --bg-dark: #09131e;
-  --bg-card: #0f1c2e;
-  --border-subtle: rgba(56, 189, 248, 0.16);
-  --accent-green: #10b981;
-  --accent-blue: #0284c7;
-  --accent-cyan: #38bdf8;
+  --bg-top: #071929;
+  --bg-bottom: #040c16;
+  --card-bg: rgba(10, 27, 45, 0.88);
+  --card-border: rgba(56, 189, 248, 0.28);
+  --cyan: #22d3ee;
+  --emerald: #10b981;
+  --blue: #2563eb;
   --danger: #ef4444;
-  --text-main: #f1f5f9;
+  --text-main: #f8fafc;
   --text-muted: #94a3b8;
 }
 
@@ -18,10 +19,10 @@
 }
 
 body {
-  background-color: var(--bg-dark);
+  min-height: 100vh;
+  background: radial-gradient(circle at 50% 10%, #0d2b45 0%, var(--bg-top) 42%, var(--bg-bottom) 100%);
   color: var(--text-main);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  min-height: 100vh;
   overflow-x: hidden;
 }
 
@@ -34,152 +35,197 @@ body {
   display: none !important;
 }
 
-/* Вітальна сторінка */
+/* Вітальний екран у стилі першого скріншота */
 #welcome-screen {
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 20px;
-  text-align: center;
+  padding: 24px 18px;
 }
 
 .welcome-container {
   width: 100%;
-  max-width: 420px;
-}
-
-.logo {
-  font-size: 56px;
-  margin-bottom: 10px;
-}
-
-h1 {
-  font-size: 28px;
-  margin-bottom: 12px;
-}
-
-.mission {
-  color: var(--text-muted);
-  margin-bottom: 18px;
-  line-height: 1.45;
-  font-size: 0.95rem;
-}
-
-.permissions-info {
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  padding: 14px;
-  border-radius: 12px;
-  text-align: left;
-  margin-bottom: 18px;
-}
-
-.permissions-info h3 {
-  font-size: 0.9rem;
-  margin-bottom: 8px;
-  color: var(--accent-cyan);
-}
-
-.permissions-info ul {
-  list-style: none;
-  font-size: 0.85rem;
-  color: var(--text-main);
+  max-width: 400px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  text-align: center;
 }
 
-.platform-selector {
-  display: flex;
-  gap: 10px;
-  margin-bottom: 18px;
+.hero-emblem {
+  width: 92px;
+  height: 104px;
+  margin-bottom: 10px;
+  filter: drop-shadow(0 0 18px rgba(34, 211, 238, 0.35));
 }
 
-.opt-btn {
-  flex: 1;
-  padding: 10px;
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-main);
-  border-radius: 10px;
-  font-size: 0.85rem;
-  cursor: pointer;
-}
-
-.opt-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.opt-btn.active:not(:disabled) {
-  background: var(--accent-blue);
-  border-color: var(--accent-cyan);
-}
-
-.start-btn {
+.emblem-svg {
   width: 100%;
-  padding: 16px;
-  background: linear-gradient(135deg, var(--accent-green), var(--accent-blue));
-  border: none;
-  color: #fff;
-  font-size: 1.05rem;
-  font-weight: 800;
-  border-radius: 12px;
-  cursor: pointer;
+  height: 100%;
 }
 
-/* Верхня панель */
+.welcome-title {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  line-height: 1.15;
+}
+
+.welcome-subtitle {
+  margin-top: 4px;
+  margin-bottom: 20px;
+  font-size: 16px;
+  color: #cbd5e1;
+}
+
+.info-banner-card {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  padding: 16px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(13, 35, 58, 0.92), rgba(7, 18, 32, 0.95));
+  border: 1.5px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  margin-bottom: 20px;
+}
+
+.banner-shield-box {
+  flex: 0 0 64px;
+  height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.banner-shield-svg {
+  width: 60px;
+  height: 70px;
+}
+
+.banner-heading {
+  font-size: 14.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-transform: uppercase;
+  color: #f8fafc;
+  margin-bottom: 6px;
+}
+
+.banner-desc {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: #cbd5e1;
+}
+
+.platform-stack {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.platform-pill {
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(148, 163, 184, 0.35);
+  background: rgba(11, 25, 43, 0.85);
+  color: #f8fafc;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.platform-pill.active {
+  border-color: rgba(56, 189, 248, 0.85);
+  box-shadow: 0 0 18px rgba(34, 211, 238, 0.22);
+  background: rgba(15, 37, 62, 0.95);
+}
+
+.pill-icon {
+  font-size: 18px;
+}
+
+.primary-start-btn {
+  width: 100%;
+  padding: 16px 24px;
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(90deg, #10b981 0%, #06b6d4 52%, #2563eb 100%);
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 8px 26px rgba(16, 185, 129, 0.35);
+}
+
+/* Основний екран */
 .top-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  background: rgba(9, 19, 30, 0.95);
-  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(7, 19, 32, 0.95);
+  border-bottom: 1px solid var(--card-border);
   position: sticky;
   top: 0;
   z-index: 100;
 }
 
 .icon-btn {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--border-subtle);
-  color: var(--text-main);
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  font-size: 1.2rem;
+  border: 1px solid var(--card-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-main);
+  font-size: 18px;
   cursor: pointer;
 }
 
+.brand-box {
+  text-align: center;
+}
+
 .brand-title {
+  font-size: 16px;
   font-weight: 800;
-  font-size: 1rem;
   letter-spacing: 0.5px;
 }
 
 .brand-sub {
-  font-size: 0.75rem;
-  color: var(--accent-green);
+  font-size: 12px;
+  color: var(--emerald);
 }
 
-.sos-kids-btn {
-  background: linear-gradient(135deg, #dc2626, #991b1b);
-  color: #fff;
-  border: none;
+.sos-btn {
   padding: 8px 12px;
   border-radius: 10px;
+  border: none;
+  background: linear-gradient(135deg, #dc2626, #991b1b);
+  color: #fff;
   font-weight: 800;
-  font-size: 0.8rem;
+  font-size: 12px;
   cursor: pointer;
 }
 
-/* Вкладки */
 .view-section {
   display: none;
-  padding: 16px 16px 84px;
   max-width: 540px;
   margin: 0 auto;
+  padding: 16px 16px 86px;
 }
 
 .view-section.active {
@@ -189,15 +235,15 @@ h1 {
 .shield-section {
   display: flex;
   justify-content: center;
-  margin: 12px 0 20px;
+  margin: 10px 0 18px;
 }
 
 .shield-btn {
-  width: 200px;
-  height: 200px;
+  width: 196px;
+  height: 196px;
   border-radius: 50%;
-  border: 3px solid rgba(16, 185, 129, 0.45);
-  background: radial-gradient(circle at 30% 30%, #0f2942, #09131e 75%);
+  border: 3px solid rgba(16, 185, 129, 0.5);
+  background: radial-gradient(circle at 30% 25%, #123654, #071320 78%);
   color: #fff;
   cursor: pointer;
   display: flex;
@@ -207,55 +253,53 @@ h1 {
 
 .shield-btn.recording {
   border-color: var(--danger);
-  background: radial-gradient(circle at 30% 30%, #450a0a, #09131e 78%);
+  background: radial-gradient(circle at 30% 25%, #4c0d0d, #071320 78%);
 }
 
 .shield-inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
   padding: 12px;
+  text-align: center;
 }
 
 .shield-icon {
-  font-size: 36px;
+  font-size: 32px;
   margin-bottom: 6px;
 }
 
 .shield-title {
+  font-size: 15px;
   font-weight: 800;
-  font-size: 0.95rem;
   margin-bottom: 4px;
 }
 
 .shield-sub {
-  font-size: 0.75rem;
-  color: var(--text-muted);
+  font-size: 12px;
+  color: #cbd5e1;
 }
 
 .active-defense-box {
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
   border-radius: 16px;
   padding: 14px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .record-header {
   display: flex;
   justify-content: space-between;
-  font-size: 0.82rem;
+  gap: 8px;
+  font-size: 12px;
+  color: #cbd5e1;
   margin-bottom: 10px;
-  color: var(--text-muted);
 }
 
 .video-wrapper {
   width: 100%;
-  height: 140px;
-  background: #000;
+  height: 136px;
   border-radius: 12px;
   overflow: hidden;
+  background: #020617;
   margin-bottom: 12px;
 }
 
@@ -266,21 +310,21 @@ h1 {
 }
 
 .ai-advisor-card {
-  background: rgba(16, 185, 129, 0.08);
-  border-left: 3px solid var(--accent-green);
+  background: rgba(16, 185, 129, 0.1);
+  border-left: 3px solid var(--emerald);
   border-radius: 10px;
   padding: 12px;
 }
 
 .ai-header {
+  font-size: 13px;
   font-weight: 700;
-  font-size: 0.86rem;
-  color: var(--accent-green);
-  margin-bottom: 6px;
+  color: #34d399;
+  margin-bottom: 4px;
 }
 
 .ai-advice-text {
-  font-size: 0.9rem;
+  font-size: 13.5px;
   line-height: 1.45;
   max-height: 220px;
   overflow-y: auto;
@@ -294,20 +338,20 @@ h1 {
 }
 
 .scenario-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
-  border-radius: 14px;
   padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
   color: var(--text-main);
-  text-align: left;
-  font-size: 0.86rem;
+  font-size: 13px;
   font-weight: 600;
+  text-align: left;
   cursor: pointer;
 }
 
 .scenario-card.active {
-  border-color: var(--accent-green);
-  background: rgba(16, 185, 129, 0.16);
+  border-color: var(--emerald);
+  background: rgba(16, 185, 129, 0.18);
 }
 
 .scenario-card.disabled {
@@ -324,23 +368,22 @@ h1 {
 }
 
 .log-item {
-  background: var(--bg-card);
-  border: 1px solid var(--border-subtle);
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
   border-radius: 12px;
   padding: 12px;
   color: var(--text-main);
   white-space: pre-line;
 }
 
-/* Нижня панель */
 .bottom-nav {
   position: fixed;
-  bottom: 0;
   left: 0;
   right: 0;
+  bottom: 0;
   height: 66px;
-  background: rgba(9, 19, 30, 0.98);
-  border-top: 1px solid var(--border-subtle);
+  background: rgba(6, 16, 28, 0.98);
+  border-top: 1px solid var(--card-border);
   display: flex;
   justify-content: space-around;
   align-items: center;
@@ -355,16 +398,15 @@ h1 {
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  font-size: 0.75rem;
+  font-size: 12px;
   cursor: pointer;
-  padding: 6px 12px;
 }
 
 .nav-btn.active {
-  color: var(--accent-cyan);
+  color: var(--cyan);
 }
 
-/* Меню */
+/* Меню з QR-кодом */
 #menu-overlay {
   position: fixed;
   inset: 0;
@@ -375,30 +417,64 @@ h1 {
 }
 
 .menu-content {
-  width: 82%;
-  max-width: 320px;
+  width: 84%;
+  max-width: 330px;
   height: 100%;
-  background: var(--bg-card);
+  background: #091a2c;
+  border-left: 1px solid var(--card-border);
   padding: 20px;
   display: flex;
   flex-direction: column;
   gap: 14px;
+  overflow-y: auto;
 }
 
 .menu-top {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: space-between;
+}
+
+.qr-card {
+  background: rgba(15, 35, 58, 0.9);
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.qr-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cyan);
+}
+
+#qr-canvas {
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 8px;
+}
+
+.qr-url-text {
+  width: 100%;
+  font-size: 11px;
+  color: #cbd5e1;
+  word-break: break-all;
+  text-align: center;
 }
 
 .menu-item {
   padding: 12px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid var(--border-subtle);
-  color: #fff;
   border-radius: 10px;
-  cursor: pointer;
+  border: 1px solid var(--card-border);
+  background: rgba(255, 255, 255, 0.07);
+  color: #fff;
+  font-size: 14px;
   text-align: left;
+  cursor: pointer;
 }
 
 .menu-item.warn {
