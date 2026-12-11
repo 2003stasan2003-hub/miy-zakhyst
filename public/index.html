@@ -1,59 +1,108 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Мій Захист</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Мій Захист</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-    <!-- ВІТАЛЬНА СТОРІНКА -->
-    <div id="welcome-screen" class="screen">
-        <div class="welcome-container">
-            <div class="logo">🛡️</div>
-            <h1>Мій Захист</h1>
-            <p class="mission">Ваш персональний цифровий адвокат. Фіксація дій поліції, захист прав, юридичний супровід у реальному часі.</p>
-            
-            <div class="permissions-info">
-                <h3>Необхідні дозволи для вашої безпеки:</h3>
-                <ul>
-                    <li><strong>Камера:</strong> безперервна відеофіксація подій</li>
-                    <li><strong>Мікрофон:</strong> запис розмови та робота ШІ-суфлера</li>
-                    <li><strong>Геолокація:</strong> автоматична відправка SOS</li>
-                </ul>
-            </div>
+  <!-- ВІТАЛЬНА СТОРІНКА -->
+  <div id="welcome-screen" class="screen">
+    <div class="welcome-container">
+      <div class="logo">🛡️</div>
+      <h1>Мій Захист</h1>
+      <p class="mission">Ваш персональний цифровий адвокат. Фіксація дій поліції, захист прав, юридичний супровід у реальному часі.</p>
 
-            <div class="platform-selector">
-                <span>Виберіть режим:</span>
-                <button id="btn-pwa" class="opt-btn active">Встановити додаток (Android)</button>
-                <button id="btn-web" class="opt-btn">Браузер (iOS)</button>
-            </div>
+      <div class="permissions-info">
+        <h3>Необхідні дозволи для вашої безпеки:</h3>
+        <ul>
+          <li><strong>Камера:</strong> безперервна відеофіксація подій</li>
+          <li><strong>Мікрофон:</strong> запис розмови та робота ШІ-суфлера</li>
+          <li><strong>Геолокація:</strong> автоматична відправка SOS</li>
+        </ul>
+      </div>
 
-            <button id="btn-start" class="start-btn">СТАРТ</button>
+      <div class="platform-selector">
+        <button type="button" id="btn-pwa" class="opt-btn active" disabled>Встановити додаток (Android)</button>
+        <button type="button" id="btn-web" class="opt-btn">Браузер (iOS)</button>
+      </div>
+
+      <button type="button" id="btn-start" class="start-btn">СТАРТ</button>
+    </div>
+  </div>
+
+  <!-- ОСНОВНИЙ ЕКРАН (прихований до старту) -->
+  <div id="app-screen" class="screen hidden">
+    <header class="top-bar">
+      <button type="button" id="open-menu" class="icon-btn" aria-label="Меню">☰</button>
+      <div class="brand-box">
+        <div>
+          <div class="brand-title">МІЙ ЗАХИСТ</div>
+          <div class="brand-sub">Активний режим</div>
         </div>
-    </div>
+      </div>
+      <button type="button" id="sos-btn" class="sos-kids-btn">SOS</button>
+    </header>
 
-    <!-- МЕНЮ ДОДАТКА -->
-    <div id="menu-overlay" class="hidden">
-        <div class="menu-content">
-            <button id="close-menu" class="icon-btn">✕</button>
-            <h2>Налаштування</h2>
-            <button id="btn-update-app" class="menu-item warn">Оновити/Скинути кеш</button>
+    <main id="view-shield" class="view-section active">
+      <div class="shield-section">
+        <button type="button" id="shield-btn" class="shield-btn">
+          <div class="shield-inner">
+            <div class="shield-icon">🛡️</div>
+            <div id="shield-title" class="shield-title">АКТИВНИЙ ЗАХИСТ</div>
+            <div id="shield-sub" class="shield-sub">Натисніть для відеофіксації та ШІ</div>
+          </div>
+        </button>
+      </div>
+
+      <div class="active-defense-box">
+        <div class="record-header">
+          <span id="mic-live-badge">🎙️ Очікування запуску</span>
+          <span id="scenario-active-label">Зупинка на вулиці</span>
         </div>
-    </div>
+        <div class="video-wrapper">
+          <video id="camera-preview" autoplay muted playsinline></video>
+        </div>
+        <div class="ai-advisor-card">
+          <div class="ai-header">⚖️ ШІ-порадник водія</div>
+          <div id="ai-advice-text" class="ai-advice-text">Натисніть «АКТИВНИЙ ЗАХИСТ», щоб розпочати фіксацію та аналіз.</div>
+        </div>
+      </div>
 
-    <!-- ОСНОВНИЙ ЕКРАН (прихований до старту) -->
-    <div id="app-screen" class="screen hidden">
-        <header>
-            <span>Мій Захист</span>
-            <button id="open-menu" class="icon-btn">⚙️</button>
-        </header>
-        <main>
-            <!-- Робочий інтерфейс -->
-        </main>
-    </div>
+      <div class="scenarios-grid">
+        <button type="button" class="scenario-card active" data-scenario="street">Зупинка на вулиці</button>
+        <button type="button" class="scenario-card" data-scenario="auto">Зупинка авто</button>
+        <button type="button" class="scenario-card disabled" data-scenario="customs">Митниця</button>
+        <button type="button" class="scenario-card disabled" data-scenario="emergency">Аварійні служби</button>
+      </div>
+    </main>
 
-    <script src="app.js"></script>
+    <section id="view-logs" class="view-section">
+      <h2>Журнал подій та порад</h2>
+      <div id="logs-list" class="logs-list">Записів ще немає.</div>
+    </section>
+
+    <nav class="bottom-nav">
+      <button type="button" class="nav-btn active" data-target="view-shield">🛡️<span>Захист</span></button>
+      <button type="button" class="nav-btn" data-target="view-logs">📋<span>Журнал</span></button>
+      <button type="button" id="nav-open-menu" class="nav-btn">⚙️<span>Меню</span></button>
+    </nav>
+  </div>
+
+  <!-- МЕНЮ ДОДАТКА -->
+  <div id="menu-overlay" class="hidden">
+    <div class="menu-content">
+      <div class="menu-top">
+        <h2>Налаштування</h2>
+        <button type="button" id="close-menu" class="icon-btn" aria-label="Закрити">✕</button>
+      </div>
+      <button type="button" id="btn-show-welcome" class="menu-item">Показати вітальний екран</button>
+      <button type="button" id="btn-update-app" class="menu-item warn">Оновити / Скинути кеш</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
 </body>
 </html>
