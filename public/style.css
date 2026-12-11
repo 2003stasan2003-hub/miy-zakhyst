@@ -32,6 +32,27 @@ body {
   overflow-x: hidden;
 }
 
+/* ==================== СТЕЛС-РЕЖИМ («ЧОРНИЙ ЕКРАН») ==================== */
+.stealth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #000000;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 24px 16px;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.stealth-hint {
+  font-size: 0.68rem;
+  color: rgba(148, 163, 184, 0.22);
+  text-align: center;
+}
+
 .app-shell {
   width: 100%;
   min-height: 100dvh;
@@ -60,7 +81,7 @@ body {
   }
 
   .screen {
-    min-height: 840px;
+    min-height: 850px;
     max-height: 94dvh;
     border-radius: 32px;
     border: 1px solid rgba(52, 211, 153, 0.22);
@@ -328,6 +349,47 @@ body {
   justify-content: center;
 }
 
+/* Панель SOS та Чорного екрана */
+.emergency-bar {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+
+.sos-btn {
+  padding: 9px 10px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(239, 68, 68, 0.78);
+  background: linear-gradient(90deg, rgba(185, 28, 28, 0.82), rgba(220, 38, 38, 0.72));
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.28);
+}
+
+.sos-btn.sos-active {
+  animation: pulseSos 1.4s infinite;
+}
+
+@keyframes pulseSos {
+  0%, 100% { box-shadow: 0 0 14px rgba(239, 68, 68, 0.45); }
+  50% { box-shadow: 0 0 26px rgba(239, 68, 68, 0.9); }
+}
+
+.stealth-btn {
+  padding: 9px 10px;
+  border-radius: 11px;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  background: rgba(9, 20, 32, 0.9);
+  color: #e2e8f0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 /* Сценарії */
 .scenarios-bar {
   display: grid;
@@ -399,7 +461,7 @@ body {
   display: flex;
 }
 
-/* Верхній блок камери і щита (компактний, щоб 65%+ екрана займала підказка ШІ) */
+/* Верхній блок камери і щита */
 .live-media-header {
   display: grid;
   grid-template-columns: 1fr 112px;
@@ -487,7 +549,6 @@ body {
   50% { opacity: 0.3; }
 }
 
-/* Компактна кнопка щита праворуч від камери */
 .shield-control-zone {
   display: flex;
   align-items: center;
@@ -541,13 +602,13 @@ body {
   display: flex;
   justify-content: space-around;
   align-items: center;
-  gap: 6px;
-  padding: 5px 8px;
+  gap: 4px;
+  padding: 5px 6px;
   border-radius: 10px;
   border: 1px solid rgba(52, 211, 153, 0.25);
   background: rgba(8, 26, 43, 0.78);
   color: #cbd5e1;
-  font-size: 0.71rem;
+  font-size: 0.68rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -579,7 +640,6 @@ body {
   transition: border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
 }
 
-/* ЧЕРВОНИЙ СИГНАЛ: Порушення, блеф або небезпека для користувача */
 .ai-live-card.status-danger {
   border-color: #ef4444;
   background: linear-gradient(180deg, rgba(127, 29, 29, 0.72) 0%, rgba(35, 10, 16, 0.92) 100%);
@@ -593,7 +653,6 @@ body {
   border-radius: 6px;
 }
 
-/* ЖОВТИЙ СИГНАЛ: Увага / Перевірка підстав */
 .ai-live-card.status-warning {
   border-color: #f59e0b;
   background: linear-gradient(180deg, rgba(120, 53, 15, 0.58) 0%, rgba(16, 28, 44, 0.92) 100%);
@@ -604,7 +663,6 @@ body {
   color: #fde68a;
 }
 
-/* ЗЕЛЕНИЙ СИГНАЛ: Законно */
 .ai-live-card.status-safe {
   border-color: #10b981;
   background: linear-gradient(180deg, rgba(6, 78, 59, 0.58) 0%, rgba(9, 29, 44, 0.92) 100%);
@@ -723,7 +781,6 @@ body {
   line-height: 1.25;
   text-align: left;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
 .preset-btn:active {
