@@ -22,7 +22,6 @@
     <!-- ==================== ЕКРАН 1: ВІТАЛЬНИЙ ЕКРАН ==================== -->
     <section id="welcome-screen" class="screen active" aria-label="Вітальний екран">
       <div class="welcome-container">
-        <!-- Верхній блок бренду -->
         <header class="welcome-header">
           <div class="hero-emblem" aria-hidden="true">
             <svg viewBox="0 0 120 136" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -40,11 +39,9 @@
                   <path d="M60 14 L102 27 V63 C102 93 84 114 60 125 V14 Z" />
                 </clipPath>
               </defs>
-
               <path d="M60 8 L108 23 V63 C108 97 87 120 60 131 C33 120 12 97 12 63 V23 L60 8 Z" fill="url(#shieldFillInner)" />
               <path d="M60 8 L108 23 V63 C108 97 87 120 60 131 C33 120 12 97 12 63 V23 L60 8 Z" stroke="url(#shieldGradMain)" stroke-width="3.6" stroke-linejoin="round" />
               <path d="M60 14.5 L101.5 27.5 V63 C101.5 92.5 83.5 113.5 60 124 C36.5 113.5 18.5 92.5 18.5 63 V27.5 L60 14.5 Z" stroke="url(#shieldGradMain)" stroke-width="1.5" stroke-opacity="0.85" />
-
               <g clip-path="url(#rightShieldClip)" stroke="url(#shieldGradMain)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M75 21 V34 L82 41 H96" />
                 <circle cx="88" cy="31" r="2.2" fill="#22d3ee" />
@@ -60,7 +57,6 @@
                 <path d="M67 99 H74 L79 104 V114" />
                 <circle cx="74" cy="99" r="2" fill="#2563eb" />
               </g>
-
               <g stroke="url(#shieldGradMain)" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M60 32 L57.2 42 V78 L60 83 L62.8 78 V42 L60 32 Z" />
                 <path d="M60 83 V98" />
@@ -78,7 +74,6 @@
           <p class="welcome-subtitle">Мобільна Безпека</p>
         </header>
 
-        <!-- Центральна інформаційна картка -->
         <div class="info-banner-card" id="welcome-card-trigger" role="button" tabindex="0">
           <div class="info-card-top">
             <div class="info-shield-white" aria-hidden="true">
@@ -109,7 +104,6 @@
           </p>
         </div>
 
-        <!-- Блок кнопок -->
         <div class="welcome-actions">
           <button type="button" id="install-android-btn" class="platform-btn">
             <svg class="platform-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -136,7 +130,6 @@
 
     <!-- ==================== ЕКРАН 2: АКТИВНИЙ РЕЖИМ ==================== -->
     <section id="main-screen" class="screen" aria-label="Робочий екран захисту">
-      <!-- Верхня шапка -->
       <header class="top-bar">
         <div class="top-brand">
           <div class="top-emblem" aria-hidden="true">
@@ -179,6 +172,13 @@
         </div>
 
         <div class="top-controls">
+          <button type="button" id="voice-prompter-btn" class="icon-btn active-voice" title="Голосовий суфлер у навушник" aria-label="Голосовий суфлер">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+          </button>
           <button type="button" id="open-records-quick-btn" class="icon-btn" title="Папка записів" aria-label="Папка записів">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
@@ -211,24 +211,69 @@
         </button>
       </div>
 
-      <!-- Перемикач вкладок: Захист / Журнал порад / Папка записів -->
+      <!-- Перемикач вкладок -->
       <nav class="sub-tabs" aria-label="Розділи робочого екрана">
         <button type="button" class="sub-tab active" data-view="view-protection">Активний щит</button>
         <button type="button" class="sub-tab" data-view="view-logs">Журнал порад ШІ</button>
         <button type="button" class="sub-tab" data-view="view-records">Папка записів</button>
       </nav>
 
-      <!-- ВКЛАДКА 1: АКТИВНИЙ ЩИТ + КАМЕРА + АУДІО + ДОЗВОЛИ -->
+      <!-- ВКЛАДКА 1: АКТИВНИЙ ЩИТ + ВЕЛИКІ СУБТИТРИ ЗАКОНУ -->
       <div id="view-protection" class="tab-view active">
-        <div class="camera-stage">
-          <video id="camera-preview" autoplay muted playsinline></video>
-          <div id="camera-placeholder" class="camera-placeholder">
-            <span>Камера у режимі очікування</span>
-            <small>Натисніть «АКТИВНИЙ ЗАХИСТ» для запуску фіксації</small>
+        <!-- Верхній компактний блок камери + щита (під час запису автоматично стискається) -->
+        <div class="live-media-header" id="live-media-header">
+          <div class="camera-stage" id="camera-stage">
+            <video id="camera-preview" autoplay muted playsinline></video>
+            <div id="camera-placeholder" class="camera-placeholder">
+              <span>Камера очікує</span>
+              <small>Зйомка посадових осіб дозволена (ст. 34 КУ)</small>
+            </div>
+            <div class="rec-indicator hidden" id="rec-indicator">
+              <span class="rec-dot"></span>
+              <span id="rec-timer">00:00</span>
+            </div>
+            <div class="camera-law-banner hidden" id="camera-law-banner">
+              Зйомка поліції/ТЦК законна. Не знімайте блокпости та техніку ЗСУ!
+            </div>
           </div>
-          <div class="rec-indicator hidden" id="rec-indicator">
-            <span class="rec-dot"></span>
-            <span id="rec-timer">00:00</span>
+
+          <div class="shield-control-zone" id="shield-control-zone">
+            <button type="button" id="shield-btn" class="shield-btn" aria-pressed="false">
+              <div class="shield-btn-emblem" aria-hidden="true">
+                <svg viewBox="0 0 120 136" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <linearGradient id="shieldGradBtn" x1="14" y1="10" x2="106" y2="128" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stop-color="#34d399" />
+                      <stop offset="52%" stop-color="#22d3ee" />
+                      <stop offset="100%" stop-color="#2563eb" />
+                    </linearGradient>
+                    <clipPath id="rightShieldClipBtn">
+                      <path d="M60 14 L102 27 V63 C102 93 84 114 60 125 V14 Z" />
+                    </clipPath>
+                  </defs>
+                  <path d="M60 8 L108 23 V63 C108 97 87 120 60 131 C33 120 12 97 12 63 V23 L60 8 Z" fill="#081e30" stroke="url(#shieldGradBtn)" stroke-width="4" stroke-linejoin="round" />
+                  <g clip-path="url(#rightShieldClipBtn)" stroke="url(#shieldGradBtn)" stroke-width="1.8" stroke-linecap="round">
+                    <path d="M76 23 V35 L83 42 H96" />
+                    <path d="M77 53 H89 L95 59" />
+                    <path d="M75 74 H85 L91 80 V94" />
+                    <circle cx="88" cy="32" r="2.3" fill="#22d3ee" />
+                    <circle cx="85" cy="74" r="2.3" fill="#34d399" />
+                  </g>
+                  <g stroke="url(#shieldGradBtn)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M60 32 L57.2 42 V78 L60 83 L62.8 78 V42 L60 32 Z" />
+                    <path d="M60 83 V98" />
+                    <path d="M43 37 C41 48 41 64 42 78 C42 84 46 88 53 88 H60" />
+                    <path d="M43 37 L46.5 44 V65 C46.5 71 50 74 57 74" />
+                    <path d="M42 63 H52" />
+                    <path d="M77 37 C79 48 79 64 78 78 C78 84 74 88 67 88 H60" />
+                    <path d="M77 37 L73.5 44 V65 C73.5 71 70 74 63 74" />
+                    <path d="M78 63 H68" />
+                    <path d="M51 88 L60 99 L69 88" />
+                  </g>
+                </svg>
+              </div>
+              <span id="shield-btn-label" class="shield-btn-label">АКТИВНИЙ ЗАХИСТ</span>
+            </button>
           </div>
         </div>
 
@@ -241,60 +286,54 @@
           </button>
         </div>
 
-        <!-- Центральна кругла кнопка АКТИВНИЙ ЗАХИСТ -->
-        <div class="shield-control-zone">
-          <button type="button" id="shield-btn" class="shield-btn" aria-pressed="false">
-            <div class="shield-btn-ring"></div>
-            <div class="shield-btn-emblem" aria-hidden="true">
-              <svg viewBox="0 0 120 136" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <defs>
-                  <linearGradient id="shieldGradBtn" x1="14" y1="10" x2="106" y2="128" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stop-color="#34d399" />
-                    <stop offset="52%" stop-color="#22d3ee" />
-                    <stop offset="100%" stop-color="#2563eb" />
-                  </linearGradient>
-                  <clipPath id="rightShieldClipBtn">
-                    <path d="M60 14 L102 27 V63 C102 93 84 114 60 125 V14 Z" />
-                  </clipPath>
-                </defs>
-                <path d="M60 8 L108 23 V63 C108 97 87 120 60 131 C33 120 12 97 12 63 V23 L60 8 Z" fill="#081e30" stroke="url(#shieldGradBtn)" stroke-width="4" stroke-linejoin="round" />
-                <g clip-path="url(#rightShieldClipBtn)" stroke="url(#shieldGradBtn)" stroke-width="1.8" stroke-linecap="round">
-                  <path d="M76 23 V35 L83 42 H96" />
-                  <path d="M77 53 H89 L95 59" />
-                  <path d="M75 74 H85 L91 80 V94" />
-                  <circle cx="88" cy="32" r="2.3" fill="#22d3ee" />
-                  <circle cx="85" cy="74" r="2.3" fill="#34d399" />
-                </g>
-                <g stroke="url(#shieldGradBtn)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M60 32 L57.2 42 V78 L60 83 L62.8 78 V42 L60 32 Z" />
-                  <path d="M60 83 V98" />
-                  <path d="M43 37 C41 48 41 64 42 78 C42 84 46 88 53 88 H60" />
-                  <path d="M43 37 L46.5 44 V65 C46.5 71 50 74 57 74" />
-                  <path d="M42 63 H52" />
-                  <path d="M77 37 C79 48 79 64 78 78 C78 84 74 88 67 88 H60" />
-                  <path d="M77 37 L73.5 44 V65 C73.5 71 70 74 63 74" />
-                  <path d="M78 63 H68" />
-                  <path d="M51 88 L60 99 L69 88" />
-                </g>
-              </svg>
+        <p id="status-text" class="status-text">Натисніть щит для відео/аудіофіксації або оберіть швидку ситуацію нижче.</p>
+
+        <!-- ГОЛОВНИЙ ВЕЛИКИЙ БЛОК ПІДКАЗКИ ШІ («СВІТЛОФОР ЗАКОННОСТІ» + СУБТИТРИ) -->
+        <div class="ai-live-card status-neutral" id="ai-live-card">
+          <div class="ai-live-header">
+            <span id="ai-signal-badge" class="ai-badge">ПРАВОВИЙ СУФЛЕР ШІ</span>
+            <span id="ai-chunk-status" class="ai-chunk-status">Очікування мови</span>
+          </div>
+
+          <div id="ai-transcript-box" class="ai-transcript-box">
+            Почута фраза (укр / рос) з’явиться тут...
+          </div>
+
+          <div class="ai-big-output">
+            <div class="ai-row-block">
+              <span class="ai-row-tag">ЗАКОН / СТАТУС</span>
+              <div id="ai-verdict-text" class="ai-verdict-text">Готовий захищати за законами України</div>
             </div>
-            <span id="shield-btn-label" class="shield-btn-label">АКТИВНИЙ ЗАХИСТ</span>
-          </button>
-          <p id="status-text" class="status-text">Готовий до роботи. Оберіть сценарій та натисніть щит.</p>
+
+            <div class="ai-row-block">
+              <span class="ai-row-tag">ТВОЯ ДІЯ ЗАРАЗ</span>
+              <div id="ai-action-text" class="ai-action-text">Увімкніть захист або натисніть кнопку ситуації</div>
+            </div>
+
+            <div class="ai-row-block script-highlight">
+              <div class="script-header-row">
+                <span class="ai-row-tag">СКАЖИ ВГОЛОС</span>
+                <button type="button" id="speak-now-btn" class="speak-mini-btn" title="Озвучити фразу">🔊 Озвучити</button>
+              </div>
+              <div id="ai-script-text" class="ai-script-text">«Вітаю. Назвіть, будь ласка, ваше прізвище, посаду та законну підставу звернення.»</div>
+            </div>
+          </div>
         </div>
 
-        <!-- Картка оперативної правової підказки ШІ -->
-        <div class="ai-live-card">
-          <div class="ai-live-header">
-            <span class="ai-badge">ПРАВОВИЙ АНАЛІЗ ШІ</span>
-            <span id="ai-chunk-status" class="ai-chunk-status">Очікування аудіо</span>
-          </div>
-          <div id="ai-transcript-box" class="ai-transcript-box">
-            Розпізнана мова з’явиться тут автоматично (цикли по 8 сек).
-          </div>
-          <div id="ai-advice-box" class="ai-advice-box">
-            Натисніть «АКТИВНИЙ ЗАХИСТ», щоб розпочати запис відео/аудіо та отримувати юридичні підказки у реальному часі.
-          </div>
+        <!-- ШВИДКІ КНОПКИ-РЯТІВНИКИ В ОДИН ДОТИК -->
+        <div class="quick-presets-grid" id="quick-presets-grid">
+          <button type="button" class="preset-btn" data-prompt="Поліцейський вимагає вийти з машини і пройти тест на алкоголь на драгері або їхати в наркодиспансер">
+            🍺 Тест на алкоголь / Драгер / Наркодиспансер
+          </button>
+          <button type="button" class="preset-btn" data-prompt="Вимагають вийти з авто та відкрити багажник для огляду без протоколу і понятих">
+            🚗 Вихід з авто / Огляд багажника
+          </button>
+          <button type="button" class="preset-btn" data-prompt="Представники ТЦК або поліція вимагають документи, хочуть вручити повістку або садять в автобус">
+            🪪 ТЦК / Повістка / Затримання
+          </button>
+          <button type="button" class="preset-btn" data-prompt="Поліцейський або ТЦК забороняє знімати на телефон і вимагає розблокувати та показати телефон">
+            📱 Заборона зйомки / Перевірка телефону
+          </button>
         </div>
       </div>
 
@@ -363,8 +402,12 @@
             <input type="checkbox" id="opt-autosave-enabled" checked />
           </label>
           <label class="toggle-row">
-            <span>ШІ-аналіз мови кожні 8 сек</span>
+            <span>ШІ-аналіз мови у реальному часі</span>
             <input type="checkbox" id="opt-ai-enabled" checked />
+          </label>
+          <label class="toggle-row">
+            <span>Голосова озвучка підказок (суфлер)</span>
+            <input type="checkbox" id="opt-tts-enabled" />
           </label>
         </div>
 
