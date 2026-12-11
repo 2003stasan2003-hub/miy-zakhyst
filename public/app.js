@@ -13,7 +13,8 @@
     recordingStartedAt: null,
     conversationHistory: [], // останні 5 реплік для /api/analyze
     deferredInstallPrompt: null,
-    directoryHandle: null // File System Access API для прямої папки ПК/Android
+    directoryHandle: null,
+    lastLocation: null // 'lat, lon'
   };
 
   const SCENARIO_LABELS = {
@@ -43,6 +44,11 @@
   const recIndicator = document.getElementById('rec-indicator');
   const recTimer = document.getElementById('rec-timer');
 
+  const grantAllPermsBtn = document.getElementById('grant-all-perms-btn');
+  const permMicBadge = document.getElementById('perm-mic-badge');
+  const permCamBadge = document.getElementById('perm-cam-badge');
+  const permGpsBadge = document.getElementById('perm-gps-badge');
+
   const aiChunkStatus = document.getElementById('ai-chunk-status');
   const aiTranscriptBox = document.getElementById('ai-transcript-box');
   const aiAdviceBox = document.getElementById('ai-advice-box');
@@ -62,12 +68,99 @@
   const menuCloseBtn = document.getElementById('menu-close-btn');
   const menuOpenFolderBtn = document.getElementById('menu-open-folder-btn');
   const menuPickFsBtn = document.getElementById('menu-pick-fs-btn');
+  const menuRequestPermsBtn = document.getElementById('menu-request-perms-btn');
   const backToWelcomeBtn = document.getElementById('back-to-welcome-btn');
   const resetCacheBtn = document.getElementById('reset-cache-btn');
 
   const optVideoEnabled = document.getElementById('opt-video-enabled');
+  const optGpsEnabled = document.getElementById('opt-gps-enabled');
   const optAutosaveEnabled = document.getElementById('opt-autosave-enabled');
   const optAiEnabled = document.getElementById('opt-ai-enabled');
+
+  // ==================== ДОЗВОЛИ ПРИСТРОЮ (МІКРОФОН + КАМЕРА + GPS) ====================
+  function setPermBadge(el, label, status) {
+    el.classList.remove('ok', 'denied');
+    if (status === 'granted') {
+      el.textContent = `${label}: ОК`;
+      el.classList.add('ok');
+    } else if (status === 'denied') {
+      el.textContent = `${label}: Вимкн.`;
+      el.classList.add('denied');
+    } else {
+      el.textContent = `${label}: Запит`;
+    }
+  }
+
+  async function refreshPermissionIndicators() {
+    if (!navigator.permissions || !navigator.permissions.query) return;
+    const checks = [
+      { name: 'microphone', el: permMicBadge, label: 'Мікрофон' },
+      { name: 'camera', el: permCamBadge, label: 'Камера' },
+      { name: 'geolocation', el: permGpsBadge, label: 'GPS' }
+    ];
+    for (const item of checks) {
+      try {
+        const res = await navigator.permissions.query({ name: item.name });
+        setPermBadge(item.el, item.label, res.state);
+      } catch {
+        // Ігноруємо, якщо браузер не підтримує query для конкретного дозволу
+      }
+    }
+  }
+
+  function requestGeolocationOnce() {
+    return new Promise((resolve) => {
+      if (!optGpsEnabled.checked || !('geolocation' in navigator)) {
+        resolve(null);
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const coords = `${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
+          state.lastLocation = coords;
+          setPermBadge(permGpsBadge, 'GPS', 'granted');
+          resolve(coords);
+        },
+        () => {
+          setPermBadge(permGpsBadge, 'GPS', 'denied');
+          resolve(null);
+        },
+        { enableHighAccuracy: true, timeout: 7000, maximumAge: 30000 }
+      );
+    });
+  }
+
+  async function requestAllDevicePermissions(silent = false) {
+    try {
+      const tempStream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: optVideoEnabled.checked ? { facingMode: { ideal: 'environment' } } : false
+      });
+      setPermBadge(permMicBadge, 'Мікрофон', 'granted');
+      if (tempStream.getVideoTracks().length > 0) {
+        setPermBadge(permCamBadge, 'Камера', 'granted');
+      }
+      tempStream.getTracks().forEach((t) => t.stop());
+    } catch {
+      await refreshPermissionIndicators();
+      if (!silent) {
+        statusText.textContent = 'Надайте доступ до мікрофона/камери у налаштуваннях браузера.';
+      }
+    }
+
+    await requestGeolocationOnce();
+    if (!silent) {
+      statusText.textContent = state.lastLocation
+        ? `Дозволи активні. GPS: ${state.lastLocation}`
+        : 'Перевірку дозволів завершено.';
+    }
+  }
+
+  grantAllPermsBtn.addEventListener('click', () => requestAllDevicePermissions(false));
+  menuRequestPermsBtn.addEventListener('click', async () => {
+    closeMenu();
+    await requestAllDevicePermissions(false);
+  });
 
   // ==================== INDEXEDDB: ПАПКА ЗАПИСІВ ====================
   const DB_NAME = 'MiyZakhystRecordsDB';
@@ -141,12 +234,14 @@
           ? `<video class="record-media" src="${url}" controls playsinline></video>`
           : `<audio class="record-media" src="${url}" controls></audio>`;
 
+        const gpsLine = item.location ? ` • GPS: ${item.location}` : '';
+
         card.innerHTML = `
           <div class="record-item-top">
             <span class="record-title">${item.fileName}</span>
             <span class="record-meta">${item.scenarioLabel} • ${item.durationText}</span>
           </div>
-          <div class="record-meta">${item.createdAtText}</div>
+          <div class="record-meta">${item.createdAtText}${gpsLine}</div>
           ${mediaEl}
           <div class="record-actions">
             <a class="record-btn" href="${url}" download="${item.fileName}">Зберегти файл на пристрій</a>
@@ -169,7 +264,7 @@
   async function linkPhysicalFolder() {
     if (!('showDirectoryPicker' in window)) {
       alert(
-        'Ваш браузер зберігає всі файли автоматично у внутрішню «Папку записів» додатка. Натисніть «Зберегти файл на пристрій» біля будь-якого запису, щоб вивантажити його в стандартну папку «Завантаження» (Downloads) на Android чи ПК.'
+        'Ваш браузер зберігає всі файли автоматично у внутрішню «Папку записів» додатка. Натисніть «Зберегти файл на пристрій» біля будь-якого запису, щоб вивантажити його в папку «Завантаження» (Downloads) на Android чи ПК.'
       );
       return;
     }
@@ -202,6 +297,7 @@
     welcomeScreen.classList.remove('active');
     mainScreen.classList.add('active');
     switchTab(initialTab);
+    refreshPermissionIndicators();
   }
 
   function showWelcomeScreen() {
@@ -222,8 +318,16 @@
     }
   }
 
-  startAppBtn.addEventListener('click', () => showMainScreen('view-protection'));
-  welcomeCardTrigger.addEventListener('click', () => showMainScreen('view-protection'));
+  startAppBtn.addEventListener('click', async () => {
+    showMainScreen('view-protection');
+    await requestAllDevicePermissions(true);
+  });
+
+  welcomeCardTrigger.addEventListener('click', async () => {
+    showMainScreen('view-protection');
+    await requestAllDevicePermissions(true);
+  });
+
   openRecordsQuickBtn.addEventListener('click', () => showMainScreen('view-records'));
 
   subTabs.forEach((tab) => {
@@ -267,7 +371,7 @@
       return;
     }
     installHintBox.innerHTML =
-      '<strong>Встановлення на Android (Chrome):</strong> натисніть меню <strong>⋮</strong> у правому верхньому куті браузера та оберіть <strong>«Встановити додаток»</strong> або <strong>«Додати на головний екран»</strong>.';
+      '<strong>Встановлення на Android (Chrome):</strong> натисніть меню <strong>⋮</strong> у правому верхньому куті браузера та оберіть <strong>«Встановити додаток»</strong> або <strong>«Додати на головний екран»</strong>. Якщо ви відкрили посилання у Telegram/Viber — спочатку оберіть <strong>«Відкрити в Chrome»</strong>.';
     installHintBox.classList.remove('hidden');
   });
 
@@ -345,8 +449,9 @@
         return;
       }
 
+      const timeStr = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       aiTranscriptBox.textContent = `«${transcript}»`;
-      state.conversationHistory.push({ role: 'user', text: transcript });
+      state.conversationHistory.push({ role: 'user', text: transcript, time: timeStr });
       if (state.conversationHistory.length > 5) {
         state.conversationHistory = state.conversationHistory.slice(-5);
       }
@@ -359,6 +464,8 @@
           scenario: state.currentScenario,
           scenarioName: SCENARIO_LABELS[state.currentScenario],
           transcript,
+          text: transcript,
+          location: state.lastLocation,
           history: state.conversationHistory.slice(-5)
         })
       });
@@ -417,27 +524,43 @@
 
   async function startProtection() {
     try {
-      const wantVideo = optVideoEnabled.checked;
-      const constraints = {
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true
-        },
-        video: wantVideo
-          ? { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
-          : false
-      };
+      // Запит геолокації паралельно із запуском аудіо/відео
+      requestGeolocationOnce();
 
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      const wantVideo = optVideoEnabled.checked;
+      let stream = null;
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true
+          },
+          video: wantVideo
+            ? { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
+            : false
+        });
+      } catch (camErr) {
+        // Якщо камера заблокована або відсутня — запускаємо хоча б аудіозахист
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true },
+          video: false
+        });
+      }
+
       state.mediaStream = stream;
       state.isRecording = true;
       state.recordingStartedAt = Date.now();
       state.fullSessionChunks = [];
 
-      if (wantVideo && stream.getVideoTracks().length > 0) {
+      setPermBadge(permMicBadge, 'Мікрофон', 'granted');
+
+      if (stream.getVideoTracks().length > 0) {
+        setPermBadge(permCamBadge, 'Камера', 'granted');
         cameraPreview.srcObject = stream;
         cameraPlaceholder.classList.add('hidden');
       } else {
+        setPermBadge(permCamBadge, 'Камера', wantVideo ? 'denied' : 'prompt');
         cameraPlaceholder.classList.remove('hidden');
         cameraPlaceholder.querySelector('span').textContent = 'Активний аудіозахист (без відео)';
       }
@@ -452,7 +575,8 @@
 
       fullRecorder.onstop = async () => {
         if (optAutosaveEnabled.checked && state.fullSessionChunks.length > 0) {
-          const mimeType = fullRecorder.mimeType || (wantVideo ? 'video/webm' : 'audio/webm');
+          const hasVideo = stream.getVideoTracks().length > 0;
+          const mimeType = fullRecorder.mimeType || (hasVideo ? 'video/webm' : 'audio/webm');
           const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
           const now = new Date();
           const stamp = now.toISOString().replace(/[:T]/g, '-').slice(0, 19);
@@ -467,6 +591,7 @@
             scenario: state.currentScenario,
             scenarioLabel: SCENARIO_LABELS[state.currentScenario],
             durationText,
+            location: state.lastLocation,
             createdAtText: now.toLocaleString('uk-UA')
           });
 
@@ -493,8 +618,9 @@
       // Запуск циклів розпізнавання по 8 секунд
       runEightSecondAudioCycle();
     } catch (err) {
-      console.error('Помилка доступу до камери/мікрофона:', err);
-      statusText.textContent = 'Немає доступу до мікрофона/камери. Перевірте дозволи браузера.';
+      console.error('Помилка доступу до мікрофона:', err);
+      setPermBadge(permMicBadge, 'Мікрофон', 'denied');
+      statusText.textContent = 'Немає доступу до мікрофона. Натисніть на смужку дозволів вище або перевірте налаштування Chrome.';
     }
   }
 
@@ -607,6 +733,7 @@
     }
   });
 
-  // Ініціалізація лічильника папки записів при старті
+  // Ініціалізація при старті
   renderRecordsFolder();
+  refreshPermissionIndicators();
 })();
