@@ -1,9 +1,28 @@
 (() => {
   'use strict';
 
+  // ==================== ГЕНЕРАЦІЯ ПОСТІЙНОГО ID МАЯЧКА ПРИСТРОЮ ====================
+  function getOrCreateTrackId() {
+    const key = 'miy_zakhyst_track_id';
+    let id = localStorage.getItem(key);
+    if (!id) {
+      const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
+      id = `MZ-${rand}`;
+      localStorage.setItem(key, id);
+    }
+    return id;
+  }
+
   // ==================== СТАН ЗАСТОСУНКУ ====================
   const state = {
-    currentScenario: 'street', // 'street' | 'auto'
+    trackId: getOrCreateTrackId(),
+    sosActive: false,
+    isSpeaking: false,
+    gpsWatchId: null,
+    beaconInterval: null,
+    wakeLockSentinel: null,
+    lastCoordsObj: null,
+    currentScenario: 'street',
     isRecording: false,
     mediaStream: null,
     audioContext: null,
@@ -12,7 +31,7 @@
     audioCycleTimer: null,
     timerInterval: null,
     recordingStartedAt: null,
-    conversationHistory: [], // останні 6 реплік для /api/analyze
+    conversationHistory: [],
     deferredInstallPrompt: null,
     directoryHandle: null,
     lastLocation: null
@@ -24,6 +43,10 @@
   };
 
   // ==================== DOM ЕЛЕМЕНТИ ====================
+  const stealthOverlay = document.getElementById('stealth-overlay');
+  const stealthModeBtn = document.getElementById('stealth-mode-btn');
+  const sosShareBtn = document.getElementById('sos-share-btn');
+
   const welcomeScreen = document.getElementById('welcome-screen');
   const mainScreen = document.getElementById('main-screen');
   const startAppBtn = document.getElementById('start-app-btn');
@@ -50,6 +73,7 @@
   const permMicBadge = document.getElementById('perm-mic-badge');
   const permCamBadge = document.getElementById('perm-cam-badge');
   const permGpsBadge = document.getElementById('perm-gps-badge');
+  const permBeaconBadge = document.getElementById('perm-beacon-badge');
 
   const aiLiveCard = document.getElementById('ai-live-card');
   const aiSignalBadge = document.getElementById('ai-signal-badge');
@@ -75,6 +99,7 @@
   const menuOverlay = document.getElementById('menu-overlay');
   const menuOpenBtn = document.getElementById('menu-open-btn');
   const menuCloseBtn = document.getElementById('menu-close-btn');
+  const menuCopyTrackBtn = document.getElementById('menu-copy-track-btn');
   const menuOpenFolderBtn = document.getElementById('menu-open-folder-btn');
   const menuPickFsBtn = document.getElementById('menu-pick-fs-btn');
   const menuRequestPermsBtn = document.getElementById('menu-request-perms-btn');
@@ -87,7 +112,193 @@
   const optAiEnabled = document.getElementById('opt-ai-enabled');
   const optTtsEnabled = document.getElementById('opt-tts-enabled');
 
-  // ==================== ГОЛОСОВИЙ СУФЛЕР (ОЗВУЧКА ПІДКАЗКИ В НАВУШНИК) ====================
+  // ==================== WAKELOCK + ФОНОВА МЕДІАСЕСІЯ + ЧОРНИЙ ЕКРАН ====================
+  async function enableWakeLock() {
+    if (!('wakeLock' in navigator)) return;
+    try {
+      state.wakeLockSentinel = await navigator.wakeLock.request('screen');
+    } catch {
+      // Ігноруємо, якщо батарея критично розряджена або заборонено ОС
+    }
+  }
+
+  function releaseWakeLock() {
+    if (state.wakeLockSentinel) {
+      state.wakeLockSentinel.release().catch(() => {});
+      state.wakeLockSentinel = null;
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && (state.isRecording || state.sosActive)) {
+      enableWakeLock();
+    }
+  });
+
+  function setupBackgroundMediaSession() {
+    if (!('mediaSession' in navigator)) return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: 'Мій Захист — Активна фіксація',
+        artist: 'GPS-маячок та аудіоконтроль',
+        album: 'Мобільна Безпека'
+      });
+      navigator.mediaSession.playbackState = 'playing';
+    } catch {
+      // Ігноруємо на старих браузерах
+    }
+  }
+
+  stealthModeBtn.addEventListener('click', async () => {
+    await enableWakeLock();
+    if (!state.isRecording) {
+      await startProtection();
+    }
+    stealthOverlay.classList.remove('hidden');
+  });
+
+  let stealthTapCount = 0;
+  let stealthTapTimer = null;
+  stealthOverlay.addEventListener('click', () => {
+    stealthTapCount += 1;
+    clearTimeout(stealthTapTimer);
+    if (stealthTapCount >= 3) {
+      stealthTapCount = 0;
+      stealthOverlay.classList.add('hidden');
+      return;
+    }
+    stealthTapTimer = setTimeout(() => {
+      stealthTapCount = 0;
+    }, 900);
+  });
+
+  // ==================== ЖИВИЙ GPS-МАЯЧОК ТА КНОПКА SOS ====================
+  function getTrackingUrl() {
+    return `${window.location.origin}/track/${state.trackId}`;
+  }
+
+  async function sendBeaconUpdate(eventText = '') {
+    if (!optGpsEnabled.checked) return;
+    try {
+      const payload = {
+        trackId: state.trackId,
+        sosActive: state.sosActive,
+        scenarioLabel: SCENARIO_LABELS[state.currentScenario],
+        lastEvent: eventText || undefined
+      };
+      if (state.lastCoordsObj) {
+        payload.lat = state.lastCoordsObj.lat;
+        payload.lon = state.lastCoordsObj.lon;
+        payload.accuracy = state.lastCoordsObj.accuracy;
+        payload.speedKmh = state.lastCoordsObj.speedKmh;
+      }
+
+      const res = await fetch('/api/track/update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        permBeaconBadge.textContent = state.sosActive ? 'Маячок: SOS' : 'Маячок: Активний';
+        permBeaconBadge.classList.add('ok');
+      }
+    } catch {
+      permBeaconBadge.textContent = 'Маячок: Офлайн';
+    }
+  }
+
+  function startLiveGpsBeacon() {
+    if (!optGpsEnabled.checked || !('geolocation' in navigator)) return;
+
+    if (state.gpsWatchId === null) {
+      state.gpsWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+          const speedKmh = pos.coords.speed ? pos.coords.speed * 3.6 : 0;
+          state.lastCoordsObj = {
+            lat,
+            lon,
+            accuracy: pos.coords.accuracy,
+            speedKmh
+          };
+          state.lastLocation = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+          setPermBadge(permGpsBadge, 'GPS', 'granted');
+        },
+        () => {
+          setPermBadge(permGpsBadge, 'GPS', 'denied');
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+      );
+    }
+
+    sendBeaconUpdate();
+    if (!state.beaconInterval) {
+      state.beaconInterval = setInterval(() => {
+        sendBeaconUpdate();
+      }, 10000);
+    }
+  }
+
+  function stopLiveGpsBeaconIfIdle() {
+    if (state.isRecording || state.sosActive) return;
+    if (state.gpsWatchId !== null) {
+      navigator.geolocation.clearWatch(state.gpsWatchId);
+      state.gpsWatchId = null;
+    }
+    if (state.beaconInterval) {
+      clearInterval(state.beaconInterval);
+      state.beaconInterval = null;
+    }
+    permBeaconBadge.textContent = 'Маячок: Пауза';
+  }
+
+  sosShareBtn.addEventListener('click', async () => {
+    state.sosActive = true;
+    sosShareBtn.classList.add('sos-active');
+    sosShareBtn.textContent = '🆘 SOS АКТИВНИЙ (Надіслати ще)';
+    await enableWakeLock();
+    startLiveGpsBeacon();
+    await sendBeaconUpdate('🆘 Користувач активував тривожний GPS-маячок SOS!');
+
+    const trackUrl = getTrackingUrl();
+    const shareMessage = `🆘 ТРИВОГА! Мене зупинили / везуть. Відстежуй моє місцезнаходження та маршрут у реальному часі тут: ${trackUrl}`;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Мій Захист — Екстрений GPS-маячок',
+          text: shareMessage,
+          url: trackUrl
+        });
+        statusText.textContent = 'SOS-посилання надіслано. Маячок передає координати кожні 10 сек.';
+        return;
+      } catch {
+        // Якщо користувач закрив вікно поділитися — копіюємо в буфер
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareMessage);
+      statusText.textContent = `Посилання SOS скопійовано! Вставте його у Telegram/Viber/SMS: ${trackUrl}`;
+    } catch {
+      alert(`Передайте це посилання близькій людині:\n${trackUrl}`);
+    }
+  });
+
+  menuCopyTrackBtn.addEventListener('click', async () => {
+    startLiveGpsBeacon();
+    const trackUrl = getTrackingUrl();
+    try {
+      await navigator.clipboard.writeText(trackUrl);
+      statusText.textContent = `Посилання живого GPS-маячка скопійовано: ${trackUrl}`;
+    } catch {
+      alert(`Ваше посилання живого GPS-маячка:\n${trackUrl}`);
+    }
+    closeMenu();
+  });
+
+  // ==================== ГОЛОСОВИЙ СУФЛЕР (ІЗ ЗАХИСТОМ ВІД САМОПРОСЛУХОВУВАННЯ) ====================
   function speakUkrainianPhrase(textToSpeak) {
     if (!('speechSynthesis' in window) || !textToSpeak) return;
     try {
@@ -95,9 +306,18 @@
       const utterance = new SpeechSynthesisUtterance(textToSpeak);
       utterance.lang = 'uk-UA';
       utterance.rate = 1.05;
+      state.isSpeaking = true;
+      utterance.onend = () => {
+        setTimeout(() => {
+          state.isSpeaking = false;
+        }, 600);
+      };
+      utterance.onerror = () => {
+        state.isSpeaking = false;
+      };
       window.speechSynthesis.speak(utterance);
     } catch {
-      // Ігноруємо на пристроях без синтезатора мови
+      state.isSpeaking = false;
     }
   }
 
@@ -127,6 +347,9 @@
       aiSignalBadge.textContent = '⚠️ ПОРУШЕННЯ / НЕБЕЗПЕКА';
       if ('vibrate' in navigator) {
         navigator.vibrate([180, 90, 180]);
+      }
+      if (verdict) {
+        sendBeaconUpdate(`⚠️ ПОРУШЕННЯ: ${verdict}`);
       }
     } else if (status === 'safe') {
       aiLiveCard.classList.add('status-safe');
@@ -176,7 +399,7 @@
         const res = await navigator.permissions.query({ name: item.name });
         setPermBadge(item.el, item.label, res.state);
       } catch {
-        // Ігноруємо, якщо браузер не підтримує query
+        // Ігноруємо
       }
     }
   }
@@ -189,9 +412,18 @@
       }
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          const coords = `${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+          state.lastCoordsObj = {
+            lat,
+            lon,
+            accuracy: pos.coords.accuracy,
+            speedKmh: pos.coords.speed ? pos.coords.speed * 3.6 : 0
+          };
+          const coords = `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
           state.lastLocation = coords;
           setPermBadge(permGpsBadge, 'GPS', 'granted');
+          sendBeaconUpdate();
           resolve(coords);
         },
         () => {
@@ -521,7 +753,7 @@
       });
 
       if (!analyzeRes.ok) {
-        aiChunkStatus.textContent = 'Помилка зв’язку';
+        aiChunkStatus.textContent = `Помилка сервера (${analyzeRes.status})`;
         return;
       }
 
@@ -532,15 +764,14 @@
       }
 
       applyLegalSignalUI(data);
-      aiChunkStatus.textContent = 'Підказка актуальна';
+      aiChunkStatus.textContent = 'Підказка оновлена';
       addAdviceLog(phrase, data);
     } catch (err) {
       console.warn('Помилка аналізу ШІ:', err);
-      aiChunkStatus.textContent = 'Очікування зв’язку';
+      aiChunkStatus.textContent = 'Немає звʼязку з сервером';
     }
   }
 
-  // Швидкі кнопки-рятівники
   presetBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       const promptText = btn.dataset.prompt;
@@ -557,9 +788,15 @@
   async function processAudioChunkBlob(audioBlob, hadVoiceActivity) {
     if (!optAiEnabled.checked || !audioBlob || audioBlob.size < 900) return;
 
-    // Якщо в цьому інтервалі була тиша — не витрачаємо запит і не ловимо галюцинації Whisper
+    if (state.isSpeaking) {
+      aiChunkStatus.textContent = 'Суфлер говорить...';
+      return;
+    }
+
     if (!hadVoiceActivity) {
-      aiChunkStatus.textContent = 'Тиша в ефірі';
+      if (aiChunkStatus.textContent === 'Очікування мови' || aiChunkStatus.textContent === 'Тиша в ефірі') {
+        aiChunkStatus.textContent = 'Тиша в ефірі';
+      }
       return;
     }
 
@@ -577,7 +814,7 @@
       });
 
       if (!transcribeRes.ok) {
-        aiChunkStatus.textContent = 'Пауза аналізу';
+        aiChunkStatus.textContent = 'Пауза розпізнавання';
         return;
       }
 
@@ -610,7 +847,6 @@
       return;
     }
 
-    // Детектор гучності голосу (VAD) для відсікання тиші
     let maxPeak = 0;
     let meterInterval = null;
     try {
@@ -649,7 +885,6 @@
       const audioBlob = new Blob(parts, { type: chunkRecorder.mimeType || 'audio/webm' });
       processAudioChunkBlob(audioBlob, hadVoice);
 
-      // Пауза 1 секунду перед наступним 6-секундним циклом для швидшої реакції
       if (state.isRecording) {
         state.audioCycleTimer = setTimeout(runVoiceActivityAudioCycle, 1000);
       }
@@ -665,7 +900,10 @@
 
   async function startProtection() {
     try {
-      requestGeolocationOnce();
+      await enableWakeLock();
+      setupBackgroundMediaSession();
+      startLiveGpsBeacon();
+      sendBeaconUpdate(`🛡️ Запущено активний захист (${SCENARIO_LABELS[state.currentScenario]})`);
 
       const wantVideo = optVideoEnabled.checked;
       let stream = null;
@@ -787,6 +1025,11 @@
     shieldBtn.classList.remove('recording');
     shieldBtn.setAttribute('aria-pressed', 'false');
     shieldBtnLabel.textContent = 'АКТИВНИЙ ЗАХИСТ';
+
+    if (!state.sosActive) {
+      releaseWakeLock();
+      stopLiveGpsBeaconIfIdle();
+    }
   }
 
   shieldBtn.addEventListener('click', () => {
