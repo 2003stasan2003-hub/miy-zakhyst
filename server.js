@@ -476,49 +476,13 @@ app.get('/track/:id', (req, res) => {
 </html>`);
 });
 
-// ==================== ШІ-КОНВЕЄР (GROQ WHISPER + LLM) ====================
-let cachedChatModel = null;
-let cachedWhisperModel = null;
-
-async function getAvailableModels() {
-  if (cachedChatModel && cachedWhisperModel) {
-    return { chatModel: cachedChatModel, whisperModel: cachedWhisperModel };
-  }
-
-  try {
-    const res = await fetch('https://api.groq.com/openai/v1/models', {
-      headers: { Authorization: `Bearer ${GROQ_API_KEY}` }
-    });
-    const data = await res.json();
-    const ids = Array.isArray(data.data) ? data.data.map((m) => m.id) : [];
-
-    const whisperPriority = [
-      'whisper-large-v3-turbo',
-      'whisper-large-v3',
-      'distil-whisper-large-v3-en'
-    ];
-    cachedWhisperModel =
-      whisperPriority.find((id) => ids.includes(id)) ||
-      ids.find((id) => id.includes('whisper')) ||
-      'whisper-large-v3-turbo';
-
-    const chatPriority = [
-      'llama-3.3-70b-versatile',
-      'llama-3.1-8b-instant',
-      'meta-llama/llama-4-maverick-17b-128e-instruct',
-      'gemma2-9b-it'
-    ];
-    cachedChatModel =
-      chatPriority.find((id) => ids.includes(id)) ||
-      ids.find((id) => !id.includes('whisper') && !id.includes('guard')) ||
-      'llama-3.1-8b-instant';
-  } catch (err) {
-    cachedChatModel = 'llama-3.1-8b-instant';
-    cachedWhisperModel = 'whisper-large-v3-turbo';
-  }
-
-  return { chatModel: cachedChatModel, whisperModel: cachedWhisperModel };
-}
+// ==================== ШІ-КОНВЕЄР (GROQ WHISPER + ФІКСОВАНІ МОДЕЛІ LLAMA) ====================
+const WHISPER_MODEL = 'whisper-large-v3-turbo';
+const CHAT_MODELS = [
+  'llama-3.3-70b-versatile',
+  'llama-3.1-8b-instant',
+  'meta-llama/llama-4-scout-17b-16e-instruct'
+];
 
 function buildUniversalLegalPrompt(scenario) {
   const scenarioFocus =
@@ -563,6 +527,53 @@ ${scenarioFocus}
 }`;
 }
 
+function buildOfflineLegalFallback(phrase) {
+  const p = phrase.toLowerCase();
+
+  if (p.includes('телефон') || p.includes('знімат') || p.includes('камер') || p.includes('снимат')) {
+    return {
+      status: 'danger',
+      verdict: 'Вимога віддати телефон незаконна (ст. 30 КУ)',
+      action: 'Не віддавайте телефон і не розблоковуйте його',
+      script: 'Відеофіксація дій посадових осіб дозволена статтею 34 Конституції. Телефон є моєю власністю, вилучення можливе лише за ухвалою суду.'
+    };
+  }
+
+  if (p.includes('драгер') || p.includes('алкогол') || p.includes('пʼян') || p.includes('нарко') || p.includes('130')) {
+    return {
+      status: 'warning',
+      verdict: 'Перевірте ознаки спʼяніння (ст. 266 КУпАП)',
+      action: 'Не відмовляйтесь від огляду взагалі (штраф за ст. 130)',
+      script: 'Назвіть конкретні ознаки спʼяніння та предʼявіть сертифікат приладу. Я готовий пройти огляд або в медзакладі, або на місці під відеозапис.'
+    };
+  }
+
+  if (p.includes('багажник') || p.includes('обшук') || p.includes('огляд') || p.includes('выйти') || p.includes('вийти')) {
+    return {
+      status: 'danger',
+      verdict: 'Огляд без протоколу та 2 понятих незаконний',
+      action: 'Не відкривайте багажник без протоколу та відео',
+      script: 'Назвіть підставу за статтею 34 Закону про Нацполіцію. Огляд речей можливий лише зі складанням протоколу та за участі двох понятих.'
+    };
+  }
+
+  if (p.includes('тцк') || p.includes('повістк') || p.includes('повестк') || p.includes('затрим') || p.includes('автобус')) {
+    return {
+      status: 'danger',
+      verdict: 'ТЦК не має права на силове затримання',
+      action: 'Залишайтесь на місці, фіксуйте обличчя та жетони',
+      script: 'Працівники ТЦК не мають повноважень затримувати громадян. Вимагаю викликати поліцію та скласти протокол затримання за статтею 261 КУпАП.'
+    };
+  }
+
+  return {
+    status: 'warning',
+    verdict: 'Вимагайте посвідчення та законну підставу',
+    action: 'Фіксуйте розмову на відео, не передавайте речі в руки',
+    script: 'Назвіть, будь ласка, ваше прізвище, посаду, предʼявіть службове посвідчення та назвіть законну підставу вашої вимоги.'
+  };
+}
+
 app.post('/api/transcribe-audio', async (req, res) => {
   try {
     if (!GROQ_API_KEY) {
@@ -575,10 +586,9 @@ app.post('/api/transcribe-audio', async (req, res) => {
     const audioBuffer = Buffer.from(audioBase64, 'base64');
     if (audioBuffer.length < 2500) return res.json({ text: '' });
 
-    const { whisperModel } = await getAvailableModels();
     const formData = new FormData();
     formData.append('file', new Blob([audioBuffer], { type: mimeType || 'audio/webm' }), 'speech.webm');
-    formData.append('model', whisperModel);
+    formData.append('model', WHISPER_MODEL);
     formData.append(
       'prompt',
       'Мене зупинила поліція або ТЦК в Україні. Назвіть причину зупинки, предʼявіть посвідчення, стаття, документи, багажник, огляд, протокол, поняті, драгер, наркодиспансер, повістка, затримання, віддайте телефон, видеосъемка, документы, причина остановки.'
@@ -618,88 +628,60 @@ app.post('/api/transcribe-audio', async (req, res) => {
 });
 
 app.post('/api/analyze', async (req, res) => {
-  try {
-    if (!GROQ_API_KEY) {
-      return res.json({
-        status: 'danger',
-        verdict: 'Відсутній ключ GROQ_API_KEY',
-        action: 'Додайте ключ у налаштуваннях Render',
-        script: 'Сервер не підключено до ШІ — перевірте змінну GROQ_API_KEY.'
-      });
+  const { transcript, text, scenario, scenarioName, history, location } = req.body || {};
+  const currentPhrase = (transcript || text || '').trim();
+
+  if (!currentPhrase) {
+    return res.json({ status: 'ignore' });
+  }
+
+  if (!GROQ_API_KEY) {
+    return res.json(buildOfflineLegalFallback(currentPhrase));
+  }
+
+  const historyContext =
+    Array.isArray(history) && history.length > 0
+      ? history.map((h) => `[${h.time || 'щойно'}] ${h.text || ''}`).join('\n')
+      : currentPhrase;
+
+  const locationNote = location ? `\nКоординати: ${location}` : '';
+  const activeLabel = scenarioName || (scenario === 'auto' ? 'Зупинка авто' : 'Зупинка на вулиці');
+
+  const messages = [
+    { role: 'system', content: buildUniversalLegalPrompt(scenario) },
+    {
+      role: 'user',
+      content: `Сценарій: ${activeLabel}${locationNote}\nДай чітку правову відповідь на репліку (не повертай ignore, якщо є осмислені слова).\n\nХронологія розмови:\n${historyContext}\n\nОстання фраза для аналізу: "${currentPhrase}"`
     }
+  ];
 
-    const { chatModel } = await getAvailableModels();
-    const { transcript, text, scenario, scenarioName, history, location, isQuickPreset } = req.body || {};
-    const currentPhrase = (transcript || text || '').trim();
-
-    if (!currentPhrase) {
-      return res.json({ status: 'ignore' });
-    }
-
-    const historyContext =
-      Array.isArray(history) && history.length > 0
-        ? history.map((h) => `[${h.time || 'щойно'}] ${h.text || ''}`).join('\n')
-        : currentPhrase;
-
-    const locationNote = location ? `\nКоординати: ${location}` : '';
-    const activeLabel = scenarioName || (scenario === 'auto' ? 'Зупинка авто' : 'Зупинка на вулиці');
-    const modeHint = isQuickPreset
-      ? 'Користувач натиснув швидку кнопку ситуації — обов’язково дай чітку відповідь (не ignore).'
-      : 'Дай чітку правову відповідь на репліку (не повертай ignore, якщо є осмислені слова).';
-
-    const payload = {
-      model: chatModel,
-      messages: [
-        { role: 'system', content: buildUniversalLegalPrompt(scenario) },
-        {
-          role: 'user',
-          content: `Сценарій: ${activeLabel}${locationNote}\n${modeHint}\n\nХронологія розмови:\n${historyContext}\n\nОстання фраза для аналізу: "${currentPhrase}"`
-        }
-      ],
-      response_format: { type: 'json_object' },
-      temperature: 0.15,
-      max_tokens: 300
-    };
-
-    let response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${GROQ_API_KEY}`
-      },
-      body: JSON.stringify(payload)
-    });
-
-    // Якщо обрана модель не підтримує response_format: json_object, повторюємо без нього
-    if (!response.ok) {
-      delete payload.response_format;
-      response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+  for (const modelName of CHAT_MODELS) {
+    try {
+      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${GROQ_API_KEY}`
         },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({
+          model: modelName,
+          messages,
+          response_format: { type: 'json_object' },
+          temperature: 0.15,
+          max_tokens: 300
+        })
       });
-    }
 
-    const data = await response.json();
-    if (!response.ok) {
-      const apiErrMsg = data?.error?.message || `HTTP ${response.status}`;
-      return res.json({
-        status: 'warning',
-        verdict: 'Тимчасова пауза ШІ',
-        action: 'Фіксуйте розмову на відео безперервно',
-        script: `Назвіть, будь ласка, ваше прізвище, посаду та законну підставу вимоги. (${apiErrMsg.slice(0, 45)})`
-      });
-    }
+      if (!response.ok) {
+        continue;
+      }
 
-    let rawContent = data.choices?.[0]?.message?.content?.trim() || '';
-    rawContent = rawContent.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+      const data = await response.json();
+      let rawContent = data.choices?.[0]?.message?.content?.trim() || '';
+      rawContent = rawContent.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
 
-    const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      try {
+      const jsonMatch = rawContent.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
         const parsed = JSON.parse(jsonMatch[0]);
         const validStatuses = ['danger', 'warning', 'safe', 'ignore'];
         const status = validStatuses.includes(parsed.status) ? parsed.status : 'warning';
@@ -709,25 +691,13 @@ app.post('/api/analyze', async (req, res) => {
           action: (parsed.action || 'Фіксуйте на камеру та не поспішайте').trim(),
           script: (parsed.script || 'Назвіть ваше прізвище, посаду та статтю закону.').trim()
         });
-      } catch {
-        // Fallback нижче
       }
+    } catch {
+      // Переходимо до наступної моделі у списку CHAT_MODELS
     }
-
-    res.json({
-      status: 'warning',
-      verdict: 'Потребує перевірки підстав',
-      action: 'Фіксуйте на відео, не передавайте речі без протоколу',
-      script: rawContent.slice(0, 180) || 'Назвіть ваше прізвище, посаду та законну підставу звернення.'
-    });
-  } catch (err) {
-    res.json({
-      status: 'warning',
-      verdict: 'Помилка зʼєднання із сервером',
-      action: 'Продовжуйте відеозапис локально',
-      script: 'Я веду відеофіксацію. Назвіть ваше прізвище, звання та підставу звернення.'
-    });
   }
+
+  return res.json(buildOfflineLegalFallback(currentPhrase));
 });
 
 app.get('*', (req, res) => {
