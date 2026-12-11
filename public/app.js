@@ -6,15 +6,16 @@
     currentScenario: 'street', // 'street' | 'auto'
     isRecording: false,
     mediaStream: null,
+    audioContext: null,
     fullSessionRecorder: null,
     fullSessionChunks: [],
     audioCycleTimer: null,
     timerInterval: null,
     recordingStartedAt: null,
-    conversationHistory: [], // останні 5 реплік для /api/analyze
+    conversationHistory: [], // останні 6 реплік для /api/analyze
     deferredInstallPrompt: null,
     directoryHandle: null,
-    lastLocation: null // 'lat, lon'
+    lastLocation: null
   };
 
   const SCENARIO_LABELS = {
@@ -41,6 +42,7 @@
   const statusText = document.getElementById('status-text');
   const cameraPreview = document.getElementById('camera-preview');
   const cameraPlaceholder = document.getElementById('camera-placeholder');
+  const cameraLawBanner = document.getElementById('camera-law-banner');
   const recIndicator = document.getElementById('rec-indicator');
   const recTimer = document.getElementById('rec-timer');
 
@@ -49,9 +51,16 @@
   const permCamBadge = document.getElementById('perm-cam-badge');
   const permGpsBadge = document.getElementById('perm-gps-badge');
 
+  const aiLiveCard = document.getElementById('ai-live-card');
+  const aiSignalBadge = document.getElementById('ai-signal-badge');
   const aiChunkStatus = document.getElementById('ai-chunk-status');
   const aiTranscriptBox = document.getElementById('ai-transcript-box');
-  const aiAdviceBox = document.getElementById('ai-advice-box');
+  const aiVerdictText = document.getElementById('ai-verdict-text');
+  const aiActionText = document.getElementById('ai-action-text');
+  const aiScriptText = document.getElementById('ai-script-text');
+  const speakNowBtn = document.getElementById('speak-now-btn');
+  const voicePrompterBtn = document.getElementById('voice-prompter-btn');
+  const presetBtns = document.querySelectorAll('.preset-btn');
 
   const logsList = document.getElementById('logs-list');
   const clearLogsBtn = document.getElementById('clear-logs-btn');
@@ -76,6 +85,70 @@
   const optGpsEnabled = document.getElementById('opt-gps-enabled');
   const optAutosaveEnabled = document.getElementById('opt-autosave-enabled');
   const optAiEnabled = document.getElementById('opt-ai-enabled');
+  const optTtsEnabled = document.getElementById('opt-tts-enabled');
+
+  // ==================== ГОЛОСОВИЙ СУФЛЕР (ОЗВУЧКА ПІДКАЗКИ В НАВУШНИК) ====================
+  function speakUkrainianPhrase(textToSpeak) {
+    if (!('speechSynthesis' in window) || !textToSpeak) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(textToSpeak);
+      utterance.lang = 'uk-UA';
+      utterance.rate = 1.05;
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      // Ігноруємо на пристроях без синтезатора мови
+    }
+  }
+
+  voicePrompterBtn.addEventListener('click', () => {
+    optTtsEnabled.checked = !optTtsEnabled.checked;
+    voicePrompterBtn.classList.toggle('is-on', optTtsEnabled.checked);
+    statusText.textContent = optTtsEnabled.checked
+      ? 'Голосовий суфлер увімкнено (озвучення порад).'
+      : 'Голосовий суфлер вимкнено.';
+  });
+
+  optTtsEnabled.addEventListener('change', () => {
+    voicePrompterBtn.classList.toggle('is-on', optTtsEnabled.checked);
+  });
+
+  speakNowBtn.addEventListener('click', () => {
+    const cleanText = aiScriptText.textContent.replace(/[«»"]/g, '').trim();
+    speakUkrainianPhrase(cleanText);
+  });
+
+  // ==================== СВІТЛОФОР ЗАКОННОСТІ (ЧЕРВОНИЙ / ЖОВТИЙ / ЗЕЛЕНИЙ) ====================
+  function applyLegalSignalUI({ status, verdict, action, script }) {
+    aiLiveCard.classList.remove('status-danger', 'status-warning', 'status-safe', 'status-neutral');
+
+    if (status === 'danger') {
+      aiLiveCard.classList.add('status-danger');
+      aiSignalBadge.textContent = '⚠️ ПОРУШЕННЯ / НЕБЕЗПЕКА';
+      if ('vibrate' in navigator) {
+        navigator.vibrate([180, 90, 180]);
+      }
+    } else if (status === 'safe') {
+      aiLiveCard.classList.add('status-safe');
+      aiSignalBadge.textContent = '✅ ВИМОГА ЗАКОННА';
+    } else {
+      aiLiveCard.classList.add('status-warning');
+      aiSignalBadge.textContent = '⚡ УВАГА / ПЕРЕВІРКА ПІДСТАВ';
+      if ('vibrate' in navigator) {
+        navigator.vibrate(100);
+      }
+    }
+
+    if (verdict) aiVerdictText.textContent = verdict;
+    if (action) aiActionText.textContent = action;
+    if (script) {
+      const formatted = script.startsWith('«') ? script : `«${script}»`;
+      aiScriptText.textContent = formatted;
+      if (optTtsEnabled.checked) {
+        speakUkrainianPhrase(`${action || ''}. Скажи: ${script.replace(/[«»"]/g, '')}`);
+      }
+    }
+  }
 
   // ==================== ДОЗВОЛИ ПРИСТРОЮ (МІКРОФОН + КАМЕРА + GPS) ====================
   function setPermBadge(el, label, status) {
@@ -103,7 +176,7 @@
         const res = await navigator.permissions.query({ name: item.name });
         setPermBadge(item.el, item.label, res.state);
       } catch {
-        // Ігноруємо, якщо браузер не підтримує query для конкретного дозволу
+        // Ігноруємо, якщо браузер не підтримує query
       }
     }
   }
@@ -381,7 +454,7 @@
     installHintBox.classList.remove('hidden');
   });
 
-  // ==================== МЕДІАЗАХОПЛЕННЯ ТА ШІ-АНАЛІЗ (8 СЕК + 2 СЕК) ====================
+  // ==================== ШІ-АНАЛІЗ ТА ЖУРНАЛ ====================
   function formatDuration(ms) {
     const totalSec = Math.max(1, Math.floor(ms / 1000));
     const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
@@ -402,26 +475,93 @@
     });
   }
 
-  function addAdviceLog(transcript, advice) {
+  function addAdviceLog(transcript, result) {
     const emptyEl = logsList.querySelector('.empty-note');
     if (emptyEl) emptyEl.remove();
 
     const now = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     const card = document.createElement('div');
-    card.className = 'record-item';
+    card.className = `record-item${result.status === 'danger' ? ' log-danger' : ''}`;
     card.innerHTML = `
       <div class="record-item-top">
         <span class="record-title">${SCENARIO_LABELS[state.currentScenario]}</span>
         <span class="record-meta">${now}</span>
       </div>
       <div class="ai-transcript-box">«${transcript}»</div>
-      <div class="ai-advice-box">${advice}</div>
+      <div><strong>${result.verdict || ''}</strong> — ${result.action || ''}</div>
+      <div class="record-meta" style="color:#fff;font-weight:700;">«${result.script || ''}»</div>
     `;
     logsList.prepend(card);
   }
 
-  async function processAudioChunkBlob(audioBlob) {
-    if (!optAiEnabled.checked || !audioBlob || audioBlob.size < 800) return;
+  async function requestLegalGuidance(phrase, isQuickPreset = false) {
+    const timeStr = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    aiTranscriptBox.textContent = `«${phrase}»`;
+
+    state.conversationHistory.push({ role: 'user', text: phrase, time: timeStr });
+    if (state.conversationHistory.length > 6) {
+      state.conversationHistory = state.conversationHistory.slice(-6);
+    }
+
+    aiChunkStatus.textContent = 'Перевірка по законах України...';
+
+    try {
+      const analyzeRes = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scenario: state.currentScenario,
+          scenarioName: SCENARIO_LABELS[state.currentScenario],
+          transcript: phrase,
+          text: phrase,
+          location: state.lastLocation,
+          isQuickPreset,
+          history: state.conversationHistory.slice(-6)
+        })
+      });
+
+      if (!analyzeRes.ok) {
+        aiChunkStatus.textContent = 'Помилка зв’язку';
+        return;
+      }
+
+      const data = await analyzeRes.json();
+      if (data.status === 'ignore') {
+        aiChunkStatus.textContent = 'Фоновий шум відсіяно';
+        return;
+      }
+
+      applyLegalSignalUI(data);
+      aiChunkStatus.textContent = 'Підказка актуальна';
+      addAdviceLog(phrase, data);
+    } catch (err) {
+      console.warn('Помилка аналізу ШІ:', err);
+      aiChunkStatus.textContent = 'Очікування зв’язку';
+    }
+  }
+
+  // Швидкі кнопки-рятівники
+  presetBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const promptText = btn.dataset.prompt;
+      if (!promptText) return;
+      if (promptText.includes('Тест') || promptText.includes('авто')) {
+        state.currentScenario = 'auto';
+        scenarioChips.forEach((c) => c.classList.toggle('active', c.dataset.scenario === 'auto'));
+        activeScenarioBadge.textContent = 'Сценарій: Зупинка авто';
+      }
+      requestLegalGuidance(promptText, true);
+    });
+  });
+
+  async function processAudioChunkBlob(audioBlob, hadVoiceActivity) {
+    if (!optAiEnabled.checked || !audioBlob || audioBlob.size < 900) return;
+
+    // Якщо в цьому інтервалі була тиша — не витрачаємо запит і не ловимо галюцинації Whisper
+    if (!hadVoiceActivity) {
+      aiChunkStatus.textContent = 'Тиша в ефірі';
+      return;
+    }
 
     try {
       aiChunkStatus.textContent = 'Розпізнавання мови...';
@@ -442,50 +582,21 @@
       }
 
       const transcribeData = await transcribeRes.json();
-      const transcript = (transcribeData.text || transcribeData.transcript || '').trim();
+      const transcript = (transcribeData.text || '').trim();
 
       if (!transcript) {
-        aiChunkStatus.textContent = 'Тиша в ефірі';
+        aiChunkStatus.textContent = 'Нерозбірливо / шум';
         return;
       }
 
-      const timeStr = new Date().toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      aiTranscriptBox.textContent = `«${transcript}»`;
-      state.conversationHistory.push({ role: 'user', text: transcript, time: timeStr });
-      if (state.conversationHistory.length > 5) {
-        state.conversationHistory = state.conversationHistory.slice(-5);
-      }
-
-      aiChunkStatus.textContent = 'Правовий аналіз ШІ...';
-      const analyzeRes = await fetch('/api/analyze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          scenario: state.currentScenario,
-          scenarioName: SCENARIO_LABELS[state.currentScenario],
-          transcript,
-          text: transcript,
-          location: state.lastLocation,
-          history: state.conversationHistory.slice(-5)
-        })
-      });
-
-      if (analyzeRes.ok) {
-        const analyzeData = await analyzeRes.json();
-        const advice = (analyzeData.advice || analyzeData.response || analyzeData.text || '').trim();
-        if (advice) {
-          aiAdviceBox.textContent = advice;
-          aiChunkStatus.textContent = 'Актуальна порада';
-          addAdviceLog(transcript, advice);
-        }
-      }
+      await requestLegalGuidance(transcript, false);
     } catch (err) {
       console.warn('Помилка конвеєра ШІ:', err);
       aiChunkStatus.textContent = 'Очікування зв’язку';
     }
   }
 
-  function runEightSecondAudioCycle() {
+  function runVoiceActivityAudioCycle() {
     if (!state.isRecording || !state.mediaStream) return;
 
     const audioTracks = state.mediaStream.getAudioTracks();
@@ -499,18 +610,48 @@
       return;
     }
 
+    // Детектор гучності голосу (VAD) для відсікання тиші
+    let maxPeak = 0;
+    let meterInterval = null;
+    try {
+      if (!state.audioContext) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) state.audioContext = new AudioCtx();
+      }
+      if (state.audioContext) {
+        const src = state.audioContext.createMediaStreamSource(audioOnlyStream);
+        const analyser = state.audioContext.createAnalyser();
+        analyser.fftSize = 512;
+        src.connect(analyser);
+        const dataArray = new Uint8Array(analyser.frequencyBinCount);
+        meterInterval = setInterval(() => {
+          analyser.getByteTimeDomainData(dataArray);
+          for (let i = 0; i < dataArray.length; i++) {
+            const dev = Math.abs(dataArray[i] - 128);
+            if (dev > maxPeak) maxPeak = dev;
+          }
+        }, 120);
+      } else {
+        maxPeak = 99;
+      }
+    } catch {
+      maxPeak = 99;
+    }
+
     const parts = [];
     chunkRecorder.ondataavailable = (e) => {
       if (e.data && e.data.size > 0) parts.push(e.data);
     };
 
     chunkRecorder.onstop = () => {
+      if (meterInterval) clearInterval(meterInterval);
+      const hadVoice = maxPeak >= 4;
       const audioBlob = new Blob(parts, { type: chunkRecorder.mimeType || 'audio/webm' });
-      processAudioChunkBlob(audioBlob);
+      processAudioChunkBlob(audioBlob, hadVoice);
 
-      // Пауза 2 секунди перед наступним 8-секундним циклом
+      // Пауза 1 секунду перед наступним 6-секундним циклом для швидшої реакції
       if (state.isRecording) {
-        state.audioCycleTimer = setTimeout(runEightSecondAudioCycle, 2000);
+        state.audioCycleTimer = setTimeout(runVoiceActivityAudioCycle, 1000);
       }
     };
 
@@ -519,12 +660,11 @@
       if (chunkRecorder.state === 'recording') {
         chunkRecorder.stop();
       }
-    }, 8000);
+    }, 6000);
   }
 
   async function startProtection() {
     try {
-      // Запит геолокації паралельно із запуском аудіо/відео
       requestGeolocationOnce();
 
       const wantVideo = optVideoEnabled.checked;
@@ -534,16 +674,16 @@
         stream = await navigator.mediaDevices.getUserMedia({
           audio: {
             echoCancellation: true,
-            noiseSuppression: true
+            noiseSuppression: true,
+            autoGainControl: true
           },
           video: wantVideo
             ? { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
             : false
         });
-      } catch (camErr) {
-        // Якщо камера заблокована або відсутня — запускаємо хоча б аудіозахист
+      } catch {
         stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true },
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
           video: false
         });
       }
@@ -559,13 +699,14 @@
         setPermBadge(permCamBadge, 'Камера', 'granted');
         cameraPreview.srcObject = stream;
         cameraPlaceholder.classList.add('hidden');
+        cameraLawBanner.classList.remove('hidden');
       } else {
         setPermBadge(permCamBadge, 'Камера', wantVideo ? 'denied' : 'prompt');
         cameraPlaceholder.classList.remove('hidden');
-        cameraPlaceholder.querySelector('span').textContent = 'Активний аудіозахист (без відео)';
+        cameraPlaceholder.querySelector('span').textContent = 'Аудіозахист активний';
+        cameraLawBanner.classList.add('hidden');
       }
 
-      // Повний запис сесії для папки записів
       const fullRecorder = new MediaRecorder(stream);
       fullRecorder.ondataavailable = (e) => {
         if (e.data && e.data.size > 0) {
@@ -604,7 +745,6 @@
       fullRecorder.start(1000);
       state.fullSessionRecorder = fullRecorder;
 
-      // UI стану запису
       shieldBtn.classList.add('recording');
       shieldBtn.setAttribute('aria-pressed', 'true');
       shieldBtnLabel.textContent = 'ЗУПИНИТИ ЗАХИСТ';
@@ -615,12 +755,11 @@
         recTimer.textContent = formatDuration(Date.now() - state.recordingStartedAt);
       }, 1000);
 
-      // Запуск циклів розпізнавання по 8 секунд
-      runEightSecondAudioCycle();
+      runVoiceActivityAudioCycle();
     } catch (err) {
       console.error('Помилка доступу до мікрофона:', err);
       setPermBadge(permMicBadge, 'Мікрофон', 'denied');
-      statusText.textContent = 'Немає доступу до мікрофона. Натисніть на смужку дозволів вище або перевірте налаштування Chrome.';
+      statusText.textContent = 'Немає доступу до мікрофона. Натисніть на смужку дозволів вище.';
     }
   }
 
@@ -640,7 +779,8 @@
 
     cameraPreview.srcObject = null;
     cameraPlaceholder.classList.remove('hidden');
-    cameraPlaceholder.querySelector('span').textContent = 'Камера у режимі очікування';
+    cameraPlaceholder.querySelector('span').textContent = 'Камера очікує';
+    cameraLawBanner.classList.add('hidden');
     recIndicator.classList.add('hidden');
     recTimer.textContent = '00:00';
 
@@ -733,7 +873,6 @@
     }
   });
 
-  // Ініціалізація при старті
   renderRecordsFolder();
   refreshPermissionIndicators();
 })();
