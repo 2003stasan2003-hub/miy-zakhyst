@@ -18,6 +18,11 @@
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
+  <!-- СТЕЛС-РЕЖИМ («ЧОРНИЙ ЕКРАН» ДЛЯ БЕЗПЕРЕРВНОГО ЗАПИСУ У КИШЕНІ) -->
+  <div id="stealth-overlay" class="stealth-overlay hidden" role="dialog" aria-label="Чорний екран активного запису">
+    <div class="stealth-hint">● Запис і GPS-маячок працюють. Тричі торкніться екрана, щоб відкрити.</div>
+  </div>
+
   <div class="app-shell">
     <!-- ==================== ЕКРАН 1: ВІТАЛЬНИЙ ЕКРАН ==================== -->
     <section id="welcome-screen" class="screen active" aria-label="Вітальний екран">
@@ -195,6 +200,16 @@
         </div>
       </header>
 
+      <!-- Панель екстреного трекінгу та стелс-екрана (SOS + Чорний екран) -->
+      <div class="emergency-bar">
+        <button type="button" id="sos-share-btn" class="sos-btn">
+          🆘 SOS / Маячок близьким
+        </button>
+        <button type="button" id="stealth-mode-btn" class="stealth-btn" title="Приховати екран без зупинки запису та GPS">
+          🕶️ Чорний екран
+        </button>
+      </div>
+
       <!-- Панель вибору сценаріїв (2 активні + 2 заблоковані) -->
       <div class="scenarios-bar" role="group" aria-label="Сценарії взаємодії">
         <button type="button" class="scenario-chip active" data-scenario="street">
@@ -220,7 +235,6 @@
 
       <!-- ВКЛАДКА 1: АКТИВНИЙ ЩИТ + ВЕЛИКІ СУБТИТРИ ЗАКОНУ -->
       <div id="view-protection" class="tab-view active">
-        <!-- Верхній компактний блок камери + щита (під час запису автоматично стискається) -->
         <div class="live-media-header" id="live-media-header">
           <div class="camera-stage" id="camera-stage">
             <video id="camera-preview" autoplay muted playsinline></video>
@@ -277,16 +291,17 @@
           </div>
         </div>
 
-        <!-- Індикатори дозволів: Мікрофон, Камера, GPS -->
+        <!-- Індикатори дозволів: Мікрофон, Камера, GPS + Маячок -->
         <div class="permissions-strip" id="permissions-strip">
           <button type="button" id="grant-all-perms-btn" class="perm-pill" title="Надати дозволи пристрою">
             <span id="perm-mic-badge" class="perm-item">Мікрофон: ?</span>
             <span id="perm-cam-badge" class="perm-item">Камера: ?</span>
             <span id="perm-gps-badge" class="perm-item">GPS: ?</span>
+            <span id="perm-beacon-badge" class="perm-item">Маячок: Готовий</span>
           </button>
         </div>
 
-        <p id="status-text" class="status-text">Натисніть щит для відео/аудіофіксації або оберіть швидку ситуацію нижче.</p>
+        <p id="status-text" class="status-text">Натисніть щит для відео/аудіофіксації або кнопку SOS для передачі маршруту.</p>
 
         <!-- ГОЛОВНИЙ ВЕЛИКИЙ БЛОК ПІДКАЗКИ ШІ («СВІТЛОФОР ЗАКОННОСТІ» + СУБТИТРИ) -->
         <div class="ai-live-card status-neutral" id="ai-live-card">
@@ -328,7 +343,7 @@
           <button type="button" class="preset-btn" data-prompt="Вимагають вийти з авто та відкрити багажник для огляду без протоколу і понятих">
             🚗 Вихід з авто / Огляд багажника
           </button>
-          <button type="button" class="preset-btn" data-prompt="Представники ТЦК або поліція вимагають документи, хочуть вручити повістку або садять в автобус">
+          <button type="button" class="preset-btn" data-prompt="Представники ТЦК або поліція вимагають документи, хочуть вручити повістку або силоміць садять в автобус">
             🪪 ТЦК / Повістка / Затримання
           </button>
           <button type="button" class="preset-btn" data-prompt="Поліцейський або ТЦК забороняє знімати на телефон і вимагає розблокувати та показати телефон">
@@ -374,8 +389,11 @@
         </div>
 
         <div class="menu-section">
-          <h3>Папка матеріалів</h3>
-          <button type="button" id="menu-open-folder-btn" class="menu-action-btn primary-folder-btn">
+          <h3>Екстрений маячок та Папка</h3>
+          <button type="button" id="menu-copy-track-btn" class="menu-action-btn primary-folder-btn">
+            <span>📍 Копіювати посилання живого GPS-маячка</span>
+          </button>
+          <button type="button" id="menu-open-folder-btn" class="menu-action-btn">
             <span>📁 Відкрити папку всіх записів</span>
             <span id="menu-records-badge" class="menu-badge">0</span>
           </button>
@@ -394,7 +412,7 @@
             <input type="checkbox" id="opt-video-enabled" checked />
           </label>
           <label class="toggle-row">
-            <span>Фіксувати GPS-координати події</span>
+            <span>Передавати живий GPS-маячок на сервер</span>
             <input type="checkbox" id="opt-gps-enabled" checked />
           </label>
           <label class="toggle-row">
@@ -409,6 +427,9 @@
             <span>Голосова озвучка підказок (суфлер)</span>
             <input type="checkbox" id="opt-tts-enabled" />
           </label>
+          <p class="qr-caption" style="text-align:left;margin-top:4px;">
+            Порада: увімкніть у налаштуваннях Android <strong>«Знайти пристрій» (Google Find My Device)</strong>, щоб шукати смартфон навіть після вимкнення живлення.
+          </p>
         </div>
 
         <div class="menu-section qr-section">
