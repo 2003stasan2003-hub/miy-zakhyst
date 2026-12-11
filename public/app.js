@@ -1,72 +1,354 @@
-let deferredPrompt;
+let deferredPrompt = null;
+let selectedMode = 'web';
 
-// 1. Перехоплення PWA Prompt
+const state = {
+  isRecording: false,
+  scenario: 'street',
+  mediaStream: null,
+  mediaRecorder: null,
+  audioInterval: null,
+  recordedChunks: [],
+  transcriptHistory: [],
+  adviceLog: [],
+  lastAiCall: 0
+};
+
+const SCENARIOS = {
+  street: 'Зупинка на вулиці',
+  auto: 'Зупинка авто'
+};
+
 window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    deferredPrompt = e;
+  e.preventDefault();
+  deferredPrompt = e;
+  
+  const btnPwa = document.getElementById('btn-pwa');
+  if (btnPwa) {
+    btnPwa.disabled = false;
+    btnPwa.textContent = 'Встановити додаток (Android)';
+    
+    // Якщо пристрій підтримує PWA, робимо його режимом за замовчуванням
+    selectedMode = 'pwa';
+    document.getElementById('btn-web')?.classList.remove('active');
+    btnPwa.classList.add('active');
+  }
 });
 
-// 2. Логіка вітальної сторінки
-document.getElementById('btn-start').addEventListener('click', async () => {
-    // Запит дозволів
-    try {
-        await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
-        await navigator.geolocation.getCurrentPosition(() => {});
-    } catch (err) {
-        console.warn('Дозволи обмежені:', err);
-    }
+document.addEventListener('DOMContentLoaded', () => {
+  initWelcomeScreen();
+  initMenuAndNavigation();
+  initDefenseControls();
 
-    // Тригер встановлення для Android
-    if (deferredPrompt) {
+  if (localStorage.getItem('zakhyst_initialized') === 'true') {
+    showAppScreen();
+  }
+});
+
+function showWelcomeScreen() {
+  document.getElementById('welcome-screen')?.classList.remove('hidden');
+  document.getElementById('app-screen')?.classList.add('hidden');
+}
+
+function showAppScreen() {
+  document.getElementById('welcome-screen')?.classList.add('hidden');
+  document.getElementById('app-screen')?.classList.remove('hidden');
+}
+
+function initWelcomeScreen() {
+  const btnPwa = document.getElementById('btn-pwa');
+  const btnWeb = document.getElementById('btn-web');
+  const btnStart = document.getElementById('btn-start');
+
+  btnPwa?.addEventListener('click', () => {
+    selectedMode = 'pwa';
+    btnPwa.classList.add('active');
+    btnWeb?.classList.remove('active');
+  });
+
+  btnWeb?.addEventListener('click', () => {
+    selectedMode = 'web';
+    btnWeb.classList.add('active');
+    btnPwa?.classList.remove('active');
+  });
+
+  btnStart?.addEventListener('click', async () => {
+    await requestInitialPermissions();
+
+    if (selectedMode === 'pwa' && deferredPrompt) {
+      try {
         deferredPrompt.prompt();
-        const { outcome } = await deferredPrompt.userChoice;
-        if (outcome === 'accepted') {
-            console.log('Додаток встановлено');
-        }
-        deferredPrompt = null;
+        await deferredPrompt.userChoice;
+      } catch (_) {}
+      deferredPrompt = null;
     }
 
-    // Перехід в основний інтерфейс
-    document.getElementById('welcome-screen').classList.add('hidden');
-    document.getElementById('app-screen').classList.remove('hidden');
-    
-    // Збереження стану в localStorage, щоб не показувати знову
-    localStorage.setItem('zykhyst_initialized', 'true');
-});
+    localStorage.setItem('zakhyst_initialized', 'true');
+    showAppScreen();
+  });
+}
 
-// Перевірка при завантаженні (якщо вже запускали)
-window.addEventListener('load', () => {
-    if (localStorage.getItem('zykhyst_initialized') === 'true') {
-        document.getElementById('welcome-screen').classList.add('hidden');
-        document.getElementById('app-screen').classList.remove('hidden');
+async function requestInitialPermissions() {
+  const micBadge = document.getElementById('mic-live-badge');
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+    stream.getTracks().forEach((t) => t.stop());
+  } catch (_) {
+    try {
+      const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      audioOnly.getTracks().forEach((t) => t.stop());
+    } catch (err) {
+      if (micBadge) micBadge.textContent = '⚠️ Перевірте дозволи мікрофона/камери';
     }
-});
+  }
 
-// 3. Логіка меню
-document.getElementById('open-menu').addEventListener('click', () => {
-    document.getElementById('menu-overlay').classList.remove('hidden');
-});
+  if ('geolocation' in navigator) {
+    navigator.geolocation.getCurrentPosition(() => {}, () => {}, { timeout: 4000 });
+  }
+}
 
-document.getElementById('close-menu').addEventListener('click', () => {
-    document.getElementById('menu-overlay').classList.add('hidden');
-});
+function initMenuAndNavigation() {
+  const overlay = document.getElementById('menu-overlay');
+  const openMenu = () => overlay?.classList.remove('hidden');
+  const closeMenu = () => overlay?.classList.add('hidden');
 
-// Функція оновлення та скидання кешу
-document.getElementById('btn-update-app').addEventListener('click', async () => {
+  document.getElementById('open-menu')?.addEventListener('click', openMenu);
+  document.getElementById('nav-open-menu')?.addEventListener('click', openMenu);
+  document.getElementById('close-menu')?.addEventListener('click', closeMenu);
+
+  document.getElementById('btn-show-welcome')?.addEventListener('click', () => {
+    closeMenu();
+    localStorage.removeItem('zakhyst_initialized');
+    showWelcomeScreen();
+  });
+
+  document.getElementById('btn-update-app')?.addEventListener('click', async () => {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map((k) => caches.delete(k)));
+    }
     if ('serviceWorker' in navigator) {
-        // Очищення кешу браузера
-        if (window.caches) {
-            const cacheNames = await caches.keys();
-            await Promise.all(cacheNames.map(name => caches.delete(name)));
-        }
-
-        // Зняття реєстрації Service Worker
-        const registrations = await navigator.serviceWorker.getRegistrations();
-        for (const registration of registrations) {
-            await registration.unregister();
-        }
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map((r) => r.unregister()));
     }
-    
-    // Примусове перезавантаження
-    window.location.reload(true);
-});
+    window.location.reload();
+  });
+
+  document.querySelectorAll('.nav-btn[data-target]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.getAttribute('data-target');
+      document.querySelectorAll('.nav-btn[data-target]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.view-section').forEach((sec) => {
+        sec.classList.toggle('active', sec.id === targetId);
+      });
+    });
+  });
+
+  document.getElementById('sos-btn')?.addEventListener('click', () => {
+    const adviceEl = document.getElementById('ai-advice-text');
+    if (adviceEl) {
+      adviceEl.textContent = '🚨 Режим SOS активовано. Фіксуйте розмову та чітко називайте вимоги закону.';
+    }
+  });
+}
+
+function initDefenseControls() {
+  document.getElementById('shield-btn')?.addEventListener('click', toggleDefense);
+
+  document.querySelectorAll('.scenario-card').forEach((card) => {
+    const key = card.getAttribute('data-scenario');
+    if (key === 'street' || key === 'auto') {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('.scenario-card').forEach((c) => c.classList.remove('active'));
+        card.classList.add('active');
+        state.scenario = key;
+        const label = document.getElementById('scenario-active-label');
+        if (label) label.textContent = SCENARIOS[key];
+      });
+    }
+  });
+}
+
+async function toggleDefense() {
+  if (state.isRecording) {
+    await stopDefense();
+  } else {
+    await startDefense();
+  }
+}
+
+async function startDefense() {
+  const micBadge = document.getElementById('mic-live-badge');
+  const adviceEl = document.getElementById('ai-advice-text');
+  state.isRecording = true;
+  state.recordedChunks = [];
+  state.transcriptHistory = [];
+
+  if (adviceEl) adviceEl.textContent = '⏳ Запуск фіксації та аналізу...';
+
+  try {
+    state.mediaStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment' },
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
+  } catch (_) {
+    try {
+      state.mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: false,
+        audio: true
+      });
+    } catch (err) {
+      if (micBadge) micBadge.textContent = '⚠️ Немає доступу до медіа';
+      state.isRecording = false;
+      updateDefenseUI(false);
+      return;
+    }
+  }
+
+  const preview = document.getElementById('camera-preview');
+  if (preview && state.mediaStream.getVideoTracks().length > 0) {
+    preview.srcObject = state.mediaStream;
+    preview.play().catch(() => {});
+  }
+
+  if (typeof MediaRecorder !== 'undefined') {
+    try {
+      state.mediaRecorder = new MediaRecorder(state.mediaStream);
+      state.mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) state.recordedChunks.push(e.data);
+      };
+      state.mediaRecorder.start(1000);
+    } catch (_) {}
+  }
+
+  if (micBadge) micBadge.textContent = '🎙️ Захист активний';
+  updateDefenseUI(true);
+  startAudioLoop(state.mediaStream);
+}
+
+function startAudioLoop(stream) {
+  const audioTracks = stream.getAudioTracks();
+  if (!audioTracks.length || typeof MediaRecorder === 'undefined') return;
+
+  const audioStream = new MediaStream(audioTracks);
+  const recordSlice = () => {
+    if (!state.isRecording) return;
+    const chunks = [];
+    let recorder;
+    try {
+      recorder = new MediaRecorder(audioStream);
+    } catch (_) {
+      return;
+    }
+    recorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) chunks.push(e.data);
+    };
+    recorder.onstop = async () => {
+      if (!chunks.length || !state.isRecording) return;
+      await sendAudioSlice(new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }));
+    };
+    recorder.start();
+    setTimeout(() => {
+      try {
+        if (recorder.state !== 'inactive') recorder.stop();
+      } catch (_) {}
+    }, 8000);
+  };
+
+  recordSlice();
+  state.audioInterval = setInterval(recordSlice, 10000);
+}
+
+async function sendAudioSlice(blob) {
+  const now = Date.now();
+  if (now - state.lastAiCall < 2000) return;
+
+  try {
+    const buffer = await blob.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+    const audioBase64 = btoa(binary);
+
+    const trRes = await fetch('/api/transcribe-audio', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ audioBase64, mimeType: blob.type || 'audio/webm' })
+    });
+    const trData = await trRes.json();
+    const phrase = (trData.text || '').trim();
+    if (phrase.length <= 3) return;
+
+    state.lastAiCall = Date.now();
+    state.transcriptHistory.push({ time: new Date().toLocaleTimeString('uk-UA'), text: phrase });
+
+    const aiRes = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: phrase,
+        scenario: SCENARIOS[state.scenario] || state.scenario,
+        history: state.transcriptHistory.slice(-5)
+      })
+    });
+    const aiData = await aiRes.json();
+    if (aiData.advice) {
+      addAdvice(aiData.advice);
+    }
+  } catch (_) {}
+}
+
+function addAdvice(text) {
+  const timeStr = new Date().toLocaleTimeString('uk-UA');
+  state.adviceLog.push({ time: timeStr, text });
+
+  const adviceEl = document.getElementById('ai-advice-text');
+  if (adviceEl) {
+    adviceEl.textContent = `[${timeStr}]\n${text}`;
+  }
+
+  const logsList = document.getElementById('logs-list');
+  if (logsList) {
+    if (state.adviceLog.length === 1) logsList.innerHTML = '';
+    const item = document.createElement('div');
+    item.className = 'log-item';
+    item.textContent = `[${timeStr}]\n${text}`;
+    logsList.prepend(item);
+  }
+}
+
+async function stopDefense() {
+  state.isRecording = false;
+  clearInterval(state.audioInterval);
+
+  if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+    await new Promise((resolve) => {
+      state.mediaRecorder.onstop = resolve;
+      state.mediaRecorder.stop();
+    });
+  }
+
+  if (state.mediaStream) {
+    state.mediaStream.getTracks().forEach((t) => t.stop());
+    state.mediaStream = null;
+  }
+
+  const preview = document.getElementById('camera-preview');
+  if (preview) preview.srcObject = null;
+
+  const micBadge = document.getElementById('mic-live-badge');
+  if (micBadge) micBadge.textContent = '🎙️ Зупинено';
+
+  updateDefenseUI(false);
+}
+
+function updateDefenseUI(active) {
+  const btn = document.getElementById('shield-btn');
+  const title = document.getElementById('shield-title');
+  const sub = document.getElementById('shield-sub');
+
+  btn?.classList.toggle('recording', active);
+  if (title) title.textContent = active ? 'ЗУПИНИТИ ЗАХИСТ' : 'АКТИВНИЙ ЗАХИСТ';
+  if (sub) sub.textContent = active ? 'Фіксація триває' : 'Натисніть для відеофіксації та ШІ';
+}
